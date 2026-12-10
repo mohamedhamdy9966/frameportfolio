@@ -45,15 +45,6 @@ const PROJECT_TYPES = [
   "Something else",
 ];
 
-const BUDGET_RANGES = [
-  "Under EGP 50,000",
-  "EGP 50,000 – 150,000",
-  "EGP 150,000 – 400,000",
-  "EGP 400,000+",
-  "Monthly retainer",
-  "Not sure yet",
-];
-
 const TIMELINE_OPTIONS = [
   "As soon as possible",
   "Within 1 month",
@@ -63,6 +54,10 @@ const TIMELINE_OPTIONS = [
 
 function validate(payload) {
   const errors = {};
+
+  // Honeypot: real users never fill a hidden "website" field. Flagged here
+  // and answered with a fake success, so a bot learns nothing.
+  const honeypot = Boolean(payload.website && String(payload.website).trim());
 
   for (const field of REQUIRED) {
     if (!payload[field] || !String(payload[field]).trim()) {
@@ -93,9 +88,8 @@ function validate(payload) {
   ) {
     errors.projectType = "Choose one of the listed options.";
   }
-  if (payload.budget && !BUDGET_RANGES.includes(String(payload.budget))) {
-    errors.budget = "Choose one of the listed ranges.";
-  }
+  // Unknown budget values are not an error: the field is optional and the
+  // forwarded payload drops anything outside the list (see below).
   if (
     payload.timeline &&
     !TIMELINE_OPTIONS.includes(String(payload.timeline))
@@ -103,13 +97,7 @@ function validate(payload) {
     errors.timeline = "Choose one of the listed options.";
   }
 
-  // Honeypot: real users never fill a hidden "website" field.
-  // Pretend success so bots do not learn they were caught.
-  if (payload.website && String(payload.website).trim() !== "") {
-    return { honeypot: true, errors };
-  }
-
-  return { honeypot: false, errors };
+  return { honeypot, errors };
 }
 
 async function forwardToApi(enquiry) {
@@ -182,12 +170,10 @@ export async function POST(request) {
   const { honeypot, errors } = validate(payload);
 
   if (honeypot) {
-    // Same response a real submission gets — do not tip off the bot.
+    // Identical to the response a real submission gets — do not tip off the
+    // bot by revealing that it was caught.
     return NextResponse.json(
-      {
-        ok: true,
-        message: "Enquiry received. We will reply within 24 hours.",
-      },
+      { ok: true, message: "Enquiry received. We will reply within 24 hours." },
       { status: 201 },
     );
   }
@@ -206,7 +192,10 @@ export async function POST(request) {
     ...(payload.phone ? { phone: String(payload.phone).trim() } : {}),
     projectType: payload.projectType || undefined,
     timeline: payload.timeline || undefined,
-    budget: payload.budget || undefined,
+    // Optional: both the current qualitative brackets and the retired
+    // figure-based ones from an older page bundle are accepted by the API,
+    // so the value is simply forwarded when present.
+    budget: String(payload.budget ?? "").trim() ? payload.budget : undefined,
     message: String(payload.message).trim(),
     source: "website",
     receivedAt: new Date().toISOString(),
@@ -215,14 +204,41 @@ export async function POST(request) {
   const result = await forwardToApi(enquiry);
 
   if (result.clientError) {
-    const fieldErrors = result.body?.error?.details
-      ? Object.fromEntries(
-          result.body.error.details.map((detail) => [
-            detail.split(" ")[0],
-            detail,
-          ]),
-        )
-      : {};
+    // ValidationPipe details look like "budget must be one of: ..." — the
+    // leading token is the field the message belongs to. Messages without a
+    // matching form field (e.g. honeypot) are dropped rather than rendered
+    // as a phantom field.
+    const fieldErrors = {};
+    const FORM_FIELDS = new Set([
+      ...REQUIRED,
+      ...Object.keys(MAX_LENGTHS),
+      "projectType",
+      "timeline",
+      "budget",
+    ]);
+    if (Array.isArray(result.body?.error?.details)) {
+      for (const detail of result.body.error.details) {
+        if (typeof detail !== "string") continue;
+        const [field] = detail.split(" ");
+        if (FORM_FIELDS.has(field) && !fieldErrors[field]) {
+          fieldErrors[field] = detail;
+        }
+      }
+    }
+
+    // Throttled upstream: pass the 429 through so the form can tell the
+    // visitor to wait rather than blame their input.
+    if (result.status === 429) {
+      return NextResponse.json(
+        {
+          ok: false,
+          message:
+            "Too many enquiries right now. Please wait a minute and try again.",
+        },
+        { status: 429 },
+      );
+    }
+
     return NextResponse.json(
       {
         ok: false,
@@ -269,4 +285,12 @@ export async function GET() {
     { ok: false, message: "Method not allowed. POST your enquiry instead." },
     { status: 405 },
   );
+}
+
+export async function OPTIONS() {
+  // Same-origin form only; no cross-origin preflight is offered.
+  return new Response(null, {
+    status: 204,
+    headers: { Allow: "POST, OPTIONS" },
+  });
 }

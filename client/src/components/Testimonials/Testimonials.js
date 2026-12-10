@@ -61,12 +61,35 @@ const Testimonials = () => {
 
   /* ── Autoplay, paused while the tab is hidden or the user hovers ── */
   const [hovered, setHovered] = useState(false);
+  const [pageHidden, setPageHidden] = useState(false);
+  const [reduceMotion, setReduceMotion] = useState(false);
 
   useEffect(() => {
-    if (!playing || hovered) return undefined;
+    if (typeof window === "undefined") return undefined;
+
+    const media = window.matchMedia("(prefers-reduced-motion: reduce)");
+    const syncMotion = () => setReduceMotion(media.matches);
+    syncMotion();
+    media.addEventListener?.("change", syncMotion);
+
+    const onVisibility = () => setPageHidden(document.hidden);
+    onVisibility();
+    document.addEventListener("visibilitychange", onVisibility);
+
+    return () => {
+      media.removeEventListener?.("change", syncMotion);
+      document.removeEventListener("visibilitychange", onVisibility);
+    };
+  }, []);
+
+  // Nothing should auto-advance for someone who asked for reduced motion.
+  const autoplayEnabled = playing && !hovered && !pageHidden && !reduceMotion;
+
+  useEffect(() => {
+    if (!autoplayEnabled) return undefined;
     const id = setInterval(() => goBy(1), AUTOPLAY_MS);
     return () => clearInterval(id);
-  }, [playing, hovered, goBy]);
+  }, [autoplayEnabled, goBy]);
 
   /* ── Keyboard support when the slider has focus ── */
   const onKeyDown = (event) => {
@@ -176,8 +199,18 @@ const Testimonials = () => {
           type="button"
           onClick={() => setPlaying((prev) => !prev)}
           aria-pressed={playing}
+          disabled={reduceMotion}
+          title={
+            reduceMotion
+              ? "Autoplay is off because your system prefers reduced motion"
+              : undefined
+          }
         >
-          {playing ? "Pause rotation" : "Play rotation"}
+          {reduceMotion
+            ? "Reduced motion"
+            : playing
+              ? "Pause rotation"
+              : "Play rotation"}
         </AutoplayToggle>
       </div>
     </Section>

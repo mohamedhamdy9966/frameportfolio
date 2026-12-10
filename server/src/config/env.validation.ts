@@ -80,6 +80,20 @@ export class EnvironmentVariables {
 export function validateEnvironment(
   config: Record<string, unknown>,
 ): EnvironmentVariables {
+  // A production boot must never fall back to the development admin key.
+  // Class-validator cannot express "required unless NODE_ENV=…", so the
+  // cross-field rule lives here and fails the same way as any other error.
+  if (
+    config.NODE_ENV === NodeEnv.Production &&
+    (!config.ADMIN_API_KEY ||
+      config.ADMIN_API_KEY === 'change-me-in-production')
+  ) {
+    throw new Error(
+      'Invalid environment configuration:\n' +
+        '  - ADMIN_API_KEY: must be set to a non-default secret in production',
+    );
+  }
+
   const validated = plainToInstance(EnvironmentVariables, config, {
     enableImplicitConversion: true,
     exposeDefaultValues: true,

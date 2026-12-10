@@ -14,7 +14,7 @@ const buildDto = (
     email: 'nour@company.com',
     projectType: 'Web platform or website',
     timeline: 'As soon as possible',
-    budget: 'EGP 50,000 – 150,000',
+    budget: 'Standard budget',
     message: 'We need a booking platform with payments.',
     ...overrides,
   }) as CreateEnquiryDto;

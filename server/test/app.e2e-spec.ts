@@ -48,7 +48,7 @@ describe('Taxi API (e2e)', () => {
     phone: '+20 111 125 5279',
     projectType: 'Web platform or website',
     timeline: 'As soon as possible',
-    budget: 'EGP 50,000 – 150,000',
+    budget: 'Standard budget',
     message: 'We need a booking platform with payments and an admin dashboard.',
   };
 
@@ -187,6 +187,9 @@ describe('Taxi API (e2e)', () => {
       expect(projectTypes).toContain(validEnquiry.projectType);
       expect(budgetRanges).toContain(validEnquiry.budget);
       expect(timelines).toContain(validEnquiry.timeline);
+
+      // Budget brackets are qualitative — no figures should reach the form.
+      expect(budgetRanges.some((range) => /\d/.test(range))).toBe(false);
     });
 
     it('GET /api/content/testimonials — withholds unverified quotes by default', async () => {
@@ -252,6 +255,20 @@ describe('Taxi API (e2e)', () => {
         .expect(400);
 
       expect(bodyOf(response).error.details.join(' ')).toContain('message');
+    });
+
+    it('accepts both a current and a legacy budget bracket', async () => {
+      await request(http)
+        .post('/api/v1/enquiries')
+        .send({ ...validEnquiry, budget: 'Premium budget' })
+        .expect(201);
+
+      // A cached older page bundle may still post the retired brackets;
+      // those must not turn into rejected leads.
+      await request(http)
+        .post('/api/v1/enquiries')
+        .send({ ...validEnquiry, budget: 'EGP 50,000 – 150,000' })
+        .expect(201);
     });
 
     it('rejects an unknown project type', async () => {

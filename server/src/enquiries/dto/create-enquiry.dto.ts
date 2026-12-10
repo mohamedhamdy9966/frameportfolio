@@ -26,12 +26,24 @@ export const PROJECT_TYPES = [
 ] as const;
 
 export const BUDGET_RANGES = [
+  'Starter budget',
+  'Standard budget',
+  'Premium budget',
+  'Enterprise budget',
+  'Monthly retainer',
+  'Not sure yet',
+] as const;
+
+/**
+ * Figure-based brackets the form used before figures were removed.
+ * Still accepted so an enquiry posted by a cached older page bundle is not
+ * rejected; it is stored under its historical value for reporting continuity.
+ */
+export const LEGACY_BUDGET_RANGES = [
   'Under EGP 50,000',
   'EGP 50,000 – 150,000',
   'EGP 150,000 – 400,000',
   'EGP 400,000+',
-  'Monthly retainer',
-  'Not sure yet',
 ] as const;
 
 export const TIMELINE_OPTIONS = [
@@ -89,9 +101,12 @@ export class CreateEnquiryDto {
   @IsOptional()
   timeline: string = TIMELINE_OPTIONS[0];
 
-  @ApiPropertyOptional({ enum: BUDGET_RANGES, default: BUDGET_RANGES[1] })
-  @IsIn(BUDGET_RANGES as unknown as string[], {
-    message: `budget must be one of: ${BUDGET_RANGES.join(' | ')}`,
+  @ApiPropertyOptional({
+    enum: [...BUDGET_RANGES, ...LEGACY_BUDGET_RANGES],
+    default: BUDGET_RANGES[1],
+  })
+  @IsIn([...BUDGET_RANGES, ...LEGACY_BUDGET_RANGES], {
+    message: `budget must be one of: ${[...BUDGET_RANGES, ...LEGACY_BUDGET_RANGES].join(' | ')}`,
   })
   @IsOptional()
   budget: string = BUDGET_RANGES[1];

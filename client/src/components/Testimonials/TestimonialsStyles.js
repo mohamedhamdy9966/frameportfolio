@@ -186,8 +186,13 @@ export const AutoplayToggle = styled.button`
     color 0.25s ease,
     border-color 0.25s ease;
 
-  &:hover {
+  &:hover:not(:disabled) {
     color: #ffc107;
     border-color: rgba(255, 193, 7, 0.5);
+  }
+
+  &:disabled {
+    cursor: default;
+    opacity: 0.55;
   }
 `;

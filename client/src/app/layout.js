@@ -1,6 +1,7 @@
 import { Space_Grotesk } from 'next/font/google';
 import StyledComponentsRegistry from '../lib/registry';
 import Theme from '../styles/theme';
+import { getSiteConfig } from '../lib/site';
 
 const spaceGrotesk = Space_Grotesk({
   subsets: ['latin'],
@@ -59,11 +60,13 @@ export const viewport = {
 
 /* ── Structured data ──────────────────────────
    Helps search engines read this as a software house / agency with
-   real shipped products and a service catalogue. */
-const organisationSchema = {
+   real shipped products and a service catalogue. Contact details come from
+   the same resolved config the page renders, so the schema can never list a
+   phone number or email the site no longer uses. */
+const buildOrganisationSchema = (site) => ({
   '@context': 'https://schema.org',
   '@type': 'ProfessionalService',
-  name: 'Taxi Digital Solutions',
+  name: site.brand,
   description:
     'Digital agency and software house building web platforms, mobile apps and custom systems, plus the SEO and paid media that grows them.',
   url: SITE_URL,
@@ -71,8 +74,8 @@ const organisationSchema = {
   numberOfEmployees: { '@type': 'QuantitativeValue', value: 10 },
   areaServed: ['Egypt', 'Saudi Arabia', 'United Arab Emirates', 'Kuwait', 'Qatar', 'United Kingdom'],
   address: { '@type': 'PostalAddress', addressLocality: 'Cairo', addressCountry: 'EG' },
-  telephone: '+201111255279',
-  email: 'info@taxi.com',
+  telephone: site.phoneHref?.replace('tel:', '') || undefined,
+  email: site.email,
   priceRange: 'Upon request',
   knowsAbout: [
     'Web development',
@@ -97,9 +100,14 @@ const organisationSchema = {
       itemOffered: { '@type': 'Service', name },
     })),
   },
-};
+});
 
-export default function RootLayout({ children }) {
+export default async function RootLayout({ children }) {
+  // Reuses the same cached content lookup as the homepage, so the schema
+  // and the rendered page always agree.
+  const site = await getSiteConfig();
+  const organisationSchema = buildOrganisationSchema(site);
+
   return (
     <html lang="en-GB" className={spaceGrotesk.className}>
       <head>

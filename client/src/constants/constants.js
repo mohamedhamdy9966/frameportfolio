@@ -380,11 +380,13 @@ export const projectTypes = [
   'Something else',
 ];
 
+/* Budget brackets are described qualitatively — no figures are shown, so
+   ranges never read as a quote and cannot age into stale pricing. */
 export const budgetRanges = [
-  'Under EGP 50,000',
-  'EGP 50,000 – 150,000',
-  'EGP 150,000 – 400,000',
-  'EGP 400,000+',
+  'Starter budget',
+  'Standard budget',
+  'Premium budget',
+  'Enterprise budget',
   'Monthly retainer',
   'Not sure yet',
 ];

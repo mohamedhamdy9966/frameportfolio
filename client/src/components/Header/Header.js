@@ -49,6 +49,8 @@ import {
   MobileSocials,
 } from "./HeaderStyles";
 import { softwareServices } from "../../constants/constants";
+import { scrollToHashOnLoad, scrollToSection } from "../../lib/scroll";
+import { useSiteConfig } from "../../lib/site-context";
 
 /* Every nav entry maps to a section id that actually exists on the
    homepage, so no link can point at a missing anchor. */
@@ -70,15 +72,17 @@ const serviceIcons = {
   cloud: MdOutlineSecurity,
 };
 
-const socialLinks = [
+/* `whatsapp` comes from the shared site config, so the header icon follows
+   the same number as the contact rail, footer and structured data. */
+const socialLinks = (whatsapp) => [
   { Icon: AiFillFacebook, href: "https://facebook.com", label: "Facebook" },
   { Icon: AiFillLinkedin, href: "https://linkedin.com", label: "LinkedIn" },
   { Icon: AiFillInstagram, href: "https://instagram.com", label: "Instagram" },
-  { Icon: FaTiktok , href: "https://tiktok.com", label: "TikTok" },
-  { Icon: FaYoutube , href: "https://youtube.com", label: "YouTube" },
-  { Icon: FaXTwitter , href: "https://twitter.com", label: "Twitter" },
+  { Icon: FaTiktok, href: "https://tiktok.com", label: "TikTok" },
+  { Icon: FaYoutube, href: "https://youtube.com", label: "YouTube" },
+  { Icon: FaXTwitter, href: "https://twitter.com", label: "Twitter" },
   // wa.me links require the international format: no leading zero.
-  { Icon: FaWhatsapp, href: "https://wa.me/201111255279", label: "WhatsApp" },
+  { Icon: FaWhatsapp, href: whatsapp, label: "WhatsApp" },
   { Icon: FaTelegram, href: "https://t.me/taxi", label: "Telegram" },
   {
     Icon: FaSnapchat,
@@ -93,6 +97,8 @@ const socialLinks = [
 ];
 
 const Header = () => {
+  const siteConfig = useSiteConfig();
+  const links = socialLinks(siteConfig.whatsapp);
   const headerRef   = useRef(null);
   const logoRef     = useRef(null);
   const navRef      = useRef(null);
@@ -199,17 +205,16 @@ const Header = () => {
   }, [menuOpen]);
 
   /* ── Smooth in-page scrolling that clears the sticky header ── */
-  const scrollToSection = useCallback((event, href) => {
-    if (!href || !href.startsWith("#")) return;
-    const target = document.getElementById(href.slice(1));
-    if (!target) return;
-
-    event.preventDefault();
+  const handleNav = useCallback((event, href) => {
     setMenuOpen(false);
     setServicesOpen(false);
-    const top = target.getBoundingClientRect().top + window.scrollY - 90;
-    window.scrollTo({ top, behavior: "smooth" });
-    window.history.replaceState(null, "", href);
+    scrollToSection(href, event);
+  }, []);
+
+  /* Deep links (`/#contact`, 404 links, shared URLs) open on the right
+     section instead of the top of the page. */
+  useEffect(() => {
+    scrollToHashOnLoad();
   }, []);
 
   const linkVariants = {
@@ -283,7 +288,7 @@ const Header = () => {
                       <ServicesItem
                         key={id}
                         href="#software"
-                        onClick={(event) => scrollToSection(event, "#software")}
+                        onClick={(event) => handleNav(event, "#software")}
                       >
                         <span className="icon">
                           <Icon />
@@ -297,7 +302,7 @@ const Header = () => {
                   })}
                   <ServicesItem
                     href="#tech"
-                    onClick={(event) => scrollToSection(event, "#tech")}
+                    onClick={(event) => handleNav(event, "#tech")}
                   >
                     <span className="icon">
                       <MdOutlineCampaign />
@@ -311,7 +316,7 @@ const Header = () => {
                   </ServicesItem>
                   <ServicesItem
                     href="#projects"
-                    onClick={(event) => scrollToSection(event, "#projects")}
+                    onClick={(event) => handleNav(event, "#projects")}
                   >
                     <span className="icon">
                       <MdOutlineSearch />
@@ -339,12 +344,12 @@ const Header = () => {
                 <NavLinkActive
                   href={href}
                   aria-current="true"
-                  onClick={(event) => scrollToSection(event, href)}
+                  onClick={(event) => handleNav(event, href)}
                 >
                   {label}
                 </NavLinkActive>
               ) : (
-                <NavLink href={href} onClick={(event) => scrollToSection(event, href)}>
+                <NavLink href={href} onClick={(event) => handleNav(event, href)}>
                   {label}
                 </NavLink>
               )}
@@ -356,7 +361,7 @@ const Header = () => {
             whileTap={{ scale: 0.97 }}
             style={{ listStyle: "none" }}
           >
-            <CtaLink href="#contact" onClick={(event) => scrollToSection(event, "#contact")}>
+            <CtaLink href="#contact" onClick={(event) => handleNav(event, "#contact")}>
               Get a Quote
             </CtaLink>
           </motion.li>
@@ -368,7 +373,7 @@ const Header = () => {
              by ten icons competing for the same row. */}
         <Div3 ref={socialRef}>
           <SocialDesktop>
-            {socialLinks.map(({ Icon, href, label }) => (
+            {links.map(({ Icon, href, label }) => (
               <motion.div
                 key={label}
                 whileHover={{ scale: 1.25, rotate: 12 }}
@@ -437,23 +442,23 @@ const Header = () => {
               <MobileLink
                 key={id}
                 href="#software"
-                onClick={(event) => scrollToSection(event, "#software")}
+                onClick={(event) => handleNav(event, "#software")}
               >
                 {title}
                 <span>→</span>
               </MobileLink>
             ))}
-            <MobileLink href="#tech" onClick={(event) => scrollToSection(event, "#tech")}>
+            <MobileLink href="#tech" onClick={(event) => handleNav(event, "#tech")}>
               Growth Marketing
               <span>→</span>
             </MobileLink>
 
-            <MobileCta href="#contact" onClick={(event) => scrollToSection(event, "#contact")}>
+            <MobileCta href="#contact" onClick={(event) => handleNav(event, "#contact")}>
               Get a Quote
             </MobileCta>
 
             <MobileSocials>
-              {socialLinks.map(({ Icon, href, label }) => (
+              {links.map(({ Icon, href, label }) => (
                 <SocialIcons
                   key={label}
                   href={href}

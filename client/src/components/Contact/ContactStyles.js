@@ -27,14 +27,17 @@ export const FormCard = styled.form`
   display: flex;
   flex-direction: column;
   gap: 1.6rem;
-  padding: 32px;
+  /* One reserved banner slot above the form for the status message (the
+     slot grows, it never pushes content over the card edge below); the rest
+     of the padding is the usual card inset. */
+  padding: 304px 32px 32px;
   border-radius: 20px;
   background: rgba(14, 14, 14, 0.94);
   border: 1px solid rgba(255, 193, 7, 0.14);
   animation: ${borderPulse} 5s ease-in-out infinite;
 
   @media ${(p) => p.theme.breakpoints.sm} {
-    padding: 20px 16px;
+    padding: 296px 16px 20px;
     border-radius: 14px;
   }
 `;
@@ -56,6 +59,11 @@ export const Field = styled.div`
   gap: 7px;
 `;
 
+/* One reserved line beneath a field for its inline error message. */
+export const FieldSlot = styled.div`
+  min-height: 1.9rem;
+`;
+
 export const Label = styled.label`
   font-size: 1.15rem;
   font-weight: 700;
@@ -66,6 +74,14 @@ export const Label = styled.label`
   .required {
     color: #ffc107;
     margin-left: 4px;
+  }
+
+  em {
+    font-style: normal;
+    font-weight: 500;
+    text-transform: none;
+    letter-spacing: 0.02em;
+    color: rgba(255, 255, 255, 0.32);
   }
 `;
 
@@ -258,11 +274,24 @@ export const StatusBox = styled.div`
     color: rgba(255, 255, 255, 0.65);
   }
 
-  a {
+  a,
+  button.inline {
+    font: inherit;
     color: #ffc107;
     font-weight: 700;
     text-decoration: underline;
     text-underline-offset: 3px;
+  }
+
+  button.inline {
+    padding: 0;
+    background: none;
+    border: 0;
+    cursor: pointer;
+  }
+
+  button.inline:hover {
+    color: #ff8c00;
   }
 `;
 
@@ -348,6 +377,14 @@ export const RailFact = styled.div`
   strong {
     color: #ffc107;
     font-weight: 700;
+    text-align: right;
+  }
+
+  a {
+    color: #ffc107;
+    font-weight: 700;
+    text-decoration: underline;
+    text-underline-offset: 3px;
     text-align: right;
   }
 `;

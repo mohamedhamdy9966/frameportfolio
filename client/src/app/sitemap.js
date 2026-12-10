@@ -1,25 +1,21 @@
 const SITE_URL =
   process.env.NEXT_PUBLIC_SITE_URL || "https://taxidigital.solutions";
 
+/**
+ * The site is a single-page experience.
+ *
+ * Section anchors (#contact, #projects, …) are deliberately NOT listed as
+ * separate URLs: search engines treat `/#contact` as the same document as
+ * `/`, so listing them only produces duplicate entries pointing at one page.
+ * The homepage is the one indexable URL.
+ */
 export default function sitemap() {
-  const now = new Date();
-
-  // The site is a single-page experience, so the section anchors are
-  // listed as the canonical entry points worth surfacing to search.
-  const sections = [
-    "",
-    "#projects",
-    "#software",
-    "#tech",
-    "#approach",
-    "#faq",
-    "#contact",
+  return [
+    {
+      url: `${SITE_URL}/`,
+      lastModified: new Date(),
+      changeFrequency: "monthly",
+      priority: 1,
+    },
   ];
-
-  return sections.map((section) => ({
-    url: `${SITE_URL}/${section}`,
-    lastModified: now,
-    changeFrequency: "monthly",
-    priority: section === "" ? 1 : 0.7,
-  }));
 }

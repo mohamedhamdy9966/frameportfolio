@@ -1,24 +1,27 @@
 "use client";
-import React, { useState } from "react";
-import { motion, AnimatePresence } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
+import { useState } from "react";
 import { MdOutlineArrowForward } from "react-icons/md";
+import { faqs } from "../../constants/constants";
+import { useSiteConfig } from "../../lib/site-context";
 import {
   Section,
   SectionDivider,
   SectionText,
   SectionTitle,
 } from "../../styles/GlobalComponents";
-import { faqs, siteConfig } from "../../constants/constants";
 import {
-  FaqList,
-  FaqItem,
-  FaqQuestion,
   FaqAnswer,
   FaqAnswerInner,
   FaqFooter,
+  FaqItem,
+  FaqList,
+  FaqQuestion,
 } from "./FaqStyles";
 
 const Faq = () => {
+  const siteConfig = useSiteConfig();
+
   // Accordion: one panel open at a time, first one open by default so the
   // section never looks like a bare list of questions.
   const [openIndex, setOpenIndex] = useState(0);

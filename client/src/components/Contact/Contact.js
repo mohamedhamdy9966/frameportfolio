@@ -1,13 +1,19 @@
 "use client";
-import React, { useMemo, useState } from "react";
 import { motion, useInView } from "framer-motion";
+import React, { useEffect, useMemo, useState } from "react";
 import {
   MdOutlineMailOutline,
   MdOutlinePhone,
   MdOutlinePlace,
-  MdOutlineSchedule,
   MdOutlineWhatsapp,
 } from "react-icons/md";
+import {
+  budgetRanges as staticBudgetRanges,
+  projectTypes as staticProjectTypes,
+  timelineOptions as staticTimelineOptions,
+} from "../../constants/constants";
+import { getFormOptions } from "../../lib/site";
+import { useSiteConfig } from "../../lib/site-context";
 import {
   Section,
   SectionDivider,
@@ -15,46 +21,60 @@ import {
   SectionTitle,
 } from "../../styles/GlobalComponents";
 import {
-  siteConfig,
-  projectTypes,
-  budgetRanges,
-  timelineOptions,
-} from "../../constants/constants";
-import {
-  ContactGrid,
-  FormCard,
-  FieldRow,
-  Field,
-  Label,
-  Input,
-  Select,
-  TextArea,
-  ErrorText,
-  ChipGroup,
   Chip,
-  SubmitRow,
-  SubmitButton,
-  Spinner,
-  FormNote,
-  StatusBox,
+  ChipGroup,
+  ContactGrid,
   ContactRail,
+  ErrorText,
+  Field,
+  FieldRow,
+  FieldSlot,
+  FormCard,
+  FormNote,
+  Input,
+  Label,
   RailCard,
-  RailTitle,
-  RailRow,
   RailFact,
+  RailRow,
+  RailTitle,
+  Select,
+  Spinner,
+  StatusBox,
+  SubmitButton,
+  SubmitRow,
+  TextArea,
   WhatsappButton,
 } from "./ContactStyles";
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
+
+/** "Under 24 hours" → "within under 24 hours" reads wrong; this keeps it
+ *  grammatical for any phrasing the API returns. */
+const formatResponseTime = (value) =>
+  /^under\b/i.test(String(value))
+    ? `in ${value.toLowerCase()}`
+    : `within ${String(value).toLowerCase()}`;
+
+/* Client-side limits. They mirror the route handler and the API DTO so the
+   visitor is stopped before sending a payload the server would reject. */
+const MAX_LENGTHS = {
+  name: 120,
+  email: 160,
+  company: 120,
+  phone: 40,
+  message: 4000,
+};
 
 const emptyForm = {
   name: "",
   email: "",
   company: "",
   phone: "",
-  projectType: projectTypes[0],
-  timeline: timelineOptions[0],
-  budget: budgetRanges[1],
+  projectType: staticProjectTypes[0],
+  timeline: staticTimelineOptions[0],
+  // Budget is optional: nothing is pre-selected, so we never record a bracket
+  // the visitor did not actually choose.
+  budget: "",
   message: "",
   // Honeypot — hidden in the UI, filled only by bots. Kept out of emptyForm
   // display order but still submitted so /api/contact can silently drop spam.
@@ -64,40 +84,86 @@ const emptyForm = {
 const Contact = () => {
   const sectionRef = React.useRef(null);
   const isInView = useInView(sectionRef, { once: true, margin: "-80px" });
+  const siteConfig = useSiteConfig();
+
+  // Option lists start from the static copy (so the form is usable on first
+  // paint) and are refreshed from the API, which is the single source of
+  // truth the server validates against. A failure keeps the static lists.
+  const [options, setOptions] = useState({
+    projectTypes: staticProjectTypes,
+    budgetRanges: staticBudgetRanges,
+    timelines: staticTimelineOptions,
+  });
+  const { projectTypes, budgetRanges, timelines: timelineOptions } = options;
+
+  useEffect(() => {
+    let cancelled = false;
+    getFormOptions().then((live) => {
+      if (!cancelled) setOptions(live);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const [form, setForm] = useState(emptyForm);
   const [errors, setErrors] = useState({});
-  const [status, setStatus] = useState("idle"); // idle | submitting | success | error
+  // idle | submitting | success | stored | error
+  const [status, setStatus] = useState("idle");
+  const [formError, setFormError] = useState("");
 
   const setField = (key) => (event) => {
     const { value } = event.target;
     setForm((prev) => ({ ...prev, [key]: value }));
     setErrors((prev) => (prev[key] ? { ...prev, [key]: undefined } : prev));
+    // A stale failure banner should not linger once the visitor edits.
+    if (formError) setFormError("");
   };
 
   /* ── Validation ── */
   const validate = () => {
     const next = {};
-    if (!form.name.trim()) next.name = "Please tell us your name.";
-    if (!form.email.trim()) next.email = "We need an email to reply to.";
-    else if (!EMAIL_RE.test(form.email.trim()))
-      next.email = "That email looks incomplete.";
+    const name = form.name.trim();
+    const email = form.email.trim();
+
+    if (!name) next.name = "Please tell us your name.";
+    else if (name.length < 2) next.name = "That name looks too short.";
+
+    if (!email) next.email = "We need an email to reply to.";
+    else if (!EMAIL_RE.test(email)) next.email = "That email looks incomplete.";
+
     if (form.phone.trim() && form.phone.trim().replace(/\D/g, "").length < 7) {
       next.phone = "Please enter a reachable phone number.";
     }
+
     if (form.message.trim().length < 12) {
       next.message =
         "A sentence or two about the project helps us reply properly.";
     }
+
+    // Length caps mirror the route handler / API DTO; catching them here
+    // keeps a long paste from being rejected after the round trip.
+    for (const [field, max] of Object.entries(MAX_LENGTHS)) {
+      if (String(form[field] ?? "").length > max) {
+        next[field] = `Keep this under ${max} characters.`;
+      }
+    }
+
     return next;
   };
 
   const handleSubmit = async (event) => {
     event.preventDefault();
+    if (status === "submitting") return;
+
     const nextErrors = validate();
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length) {
       setStatus("idle");
+      // Send keyboard users to the first problem instead of leaving them to
+      // hunt for the red text.
+      const firstInvalid = Object.keys(nextErrors)[0];
+      document.getElementById(`contact-${firstInvalid}`)?.focus();
       return;
     }
 
@@ -106,27 +172,57 @@ const Contact = () => {
       // Local route handler validates, then forwards to the NestJS API.
       // If the API is unreachable it still returns 202 with a "stored"
       // flag so the visitor never hits a dead end.
+      // Budget is optional and starts unselected — send the option defaults
+      // for the two selects instead of leaving them undefined.
+      const payload = {
+        ...form,
+        projectType: form.projectType || projectTypes[0],
+        timeline: form.timeline || timelineOptions[0],
+      };
+
       const response = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(form),
+        body: JSON.stringify(payload),
       });
 
       const body = await response.json().catch(() => null);
 
-      if (response.status === 422 && body?.errors) {
-        // Server-side validation rejected the payload — map the per-field
-        // messages onto the form so the visitor can fix what is wrong.
-        setErrors(body.errors);
-        setStatus("idle");
+      if (response.status === 422) {
+        // Server-side validation rejected the payload. Map any per-field
+        // messages onto the form; if the API gave none we still surface the
+        // reason instead of failing silently.
+        if (body?.errors && Object.keys(body.errors).length) {
+          setErrors(body.errors);
+          setStatus("idle");
+          const firstInvalid = Object.keys(body.errors)[0];
+          document.getElementById(`contact-${firstInvalid}`)?.focus();
+        } else {
+          setFormError(
+            body?.message ||
+              "The form was rejected. Please review your details and try again.",
+          );
+          setStatus("error");
+        }
+        return;
+      }
+
+      if (response.status === 429) {
+        setFormError(
+          "Too many enquiries from this network. Wait a minute and try again, or email us directly.",
+        );
+        setStatus("error");
         return;
       }
 
       if (!response.ok) throw new Error(`Request failed: ${response.status}`);
 
+      setFormError("");
       setStatus(body?.stored === "local" ? "stored" : "success");
       setForm(emptyForm);
     } catch (error) {
+      // Keep everything the visitor typed — only the status changes — so a
+      // retry is one click rather than re-typing the brief.
       setStatus("error");
     }
   };
@@ -139,7 +235,7 @@ const Contact = () => {
       `Company: ${form.company || "—"}`,
       `Phone: ${form.phone || "—"}`,
       `Project type: ${form.projectType}`,
-      `Budget: ${form.budget}`,
+      `Budget: ${form.budget || "Not specified"}`,
       `Timeline: ${form.timeline}`,
       "",
       form.message,
@@ -147,7 +243,7 @@ const Contact = () => {
     return `mailto:${siteConfig.email}?subject=${encodeURIComponent(
       "New project enquiry",
     )}&body=${encodeURIComponent(body)}`;
-  }, [form]);
+  }, [form, siteConfig.email]);
 
   return (
     <Section id="contact" ref={sectionRef}>
@@ -170,7 +266,7 @@ const Contact = () => {
               <StatusBox $tone="success" role="status">
                 <span>
                   <strong>Enquiry received.</strong> We reply to every brief
-                  within {siteConfig.responseTime.toLowerCase()}. Check your
+                  {formatResponseTime(siteConfig.responseTime)}. Check your
                   inbox — and your spam folder, just in case.
                 </span>
               </StatusBox>
@@ -180,8 +276,8 @@ const Contact = () => {
               <StatusBox $tone="success" role="status">
                 <span>
                   <strong>Enquiry received.</strong> We reply to every brief
-                  within {siteConfig.responseTime.toLowerCase()}. Our booking
-                  system was briefly unreachable, so if you do not hear back,
+                  {formatResponseTime(siteConfig.responseTime)}. Our booking
+                  system was briefly unreachable, so if you do not hear back,{" "}
                   <a href={mailtoHref}>email us directly</a>.
                 </span>
               </StatusBox>
@@ -190,10 +286,17 @@ const Contact = () => {
             {status === "error" && (
               <StatusBox $tone="error" role="alert">
                 <span>
-                  <strong>We could not send that.</strong> The form endpoint is
-                  unreachable right now.{" "}
-                  <a href={mailtoHref}>Email us instead</a> and we will pick it
-                  up straight away.
+                  <strong>We could not send that.</strong>{" "}
+                  {formError || "The form endpoint is unreachable right now."}{" "}
+                  Your answers are still here —{" "}
+                  <button
+                    type="button"
+                    className="inline"
+                    onClick={handleSubmit}
+                  >
+                    try again
+                  </button>{" "}
+                  or <a href={mailtoHref}>email us instead</a>.
                 </span>
               </StatusBox>
             )}
@@ -214,7 +317,11 @@ const Contact = () => {
                   $invalid={Boolean(errors.name)}
                   aria-invalid={Boolean(errors.name)}
                 />
-                {errors.name && <ErrorText>{errors.name}</ErrorText>}
+                {/* Reserved line so showing/hiding the error never moves
+                    the submit button under the visitor's pointer. */}
+                <FieldSlot>
+                  {errors.name && <ErrorText>{errors.name}</ErrorText>}
+                </FieldSlot>
               </Field>
 
               <Field>
@@ -232,7 +339,9 @@ const Contact = () => {
                   $invalid={Boolean(errors.email)}
                   aria-invalid={Boolean(errors.email)}
                 />
-                {errors.email && <ErrorText>{errors.email}</ErrorText>}
+                <FieldSlot>
+                  {errors.email && <ErrorText>{errors.email}</ErrorText>}
+                </FieldSlot>
               </Field>
             </FieldRow>
 
@@ -263,7 +372,9 @@ const Contact = () => {
                   $invalid={Boolean(errors.phone)}
                   aria-invalid={Boolean(errors.phone)}
                 />
-                {errors.phone && <ErrorText>{errors.phone}</ErrorText>}
+                <FieldSlot>
+                  {errors.phone && <ErrorText>{errors.phone}</ErrorText>}
+                </FieldSlot>
               </Field>
             </FieldRow>
 
@@ -305,22 +416,30 @@ const Contact = () => {
 
             <Field>
               <Label as="span" id="budget-label">
-                Indicative budget
+                Budget bracket <em>(optional)</em>
               </Label>
               <ChipGroup role="group" aria-labelledby="budget-label">
-                {budgetRanges.map((range) => (
-                  <Chip
-                    key={range}
-                    type="button"
-                    $active={form.budget === range}
-                    aria-pressed={form.budget === range}
-                    onClick={() =>
-                      setForm((prev) => ({ ...prev, budget: range }))
-                    }
-                  >
-                    {range}
-                  </Chip>
-                ))}
+                {budgetRanges.map((range) => {
+                  const active = form.budget === range;
+                  return (
+                    <Chip
+                      key={range}
+                      type="button"
+                      $active={active}
+                      aria-pressed={active}
+                      onClick={() => {
+                        // Clicking the active chip clears it — the choice is
+                        // optional and should be reversible.
+                        setForm((prev) => ({
+                          ...prev,
+                          budget: active ? "" : range,
+                        }));
+                      }}
+                    >
+                      {range}
+                    </Chip>
+                  );
+                })}
               </ChipGroup>
             </Field>
 
@@ -337,7 +456,9 @@ const Contact = () => {
                 $invalid={Boolean(errors.message)}
                 aria-invalid={Boolean(errors.message)}
               />
-              {errors.message && <ErrorText>{errors.message}</ErrorText>}
+              <FieldSlot>
+                {errors.message && <ErrorText>{errors.message}</ErrorText>}
+              </FieldSlot>
             </Field>
 
             {/* Honeypot — hidden from humans via CSS, present in the DOM so
@@ -379,7 +500,8 @@ const Contact = () => {
               <FormNote>
                 Prefer email? Write to{" "}
                 <a href={`mailto:${siteConfig.email}`}>{siteConfig.email}</a>.
-                We reply within {siteConfig.responseTime.toLowerCase()}.
+                We reply {formatResponseTime(siteConfig.responseTime)}. Your
+                details are only used to answer this enquiry.
               </FormNote>
             </SubmitRow>
           </FormCard>
@@ -448,16 +570,26 @@ const Contact = () => {
               <RailTitle>Not a form person?</RailTitle>
               <RailFact>
                 <span>Available on</span>
-                <strong>WhatsApp · Telegram · Email</strong>
+                <strong>WhatsApp · Email</strong>
               </RailFact>
+              {/* A prefilled message means the visitor lands in the chat with
+                  the right context instead of an empty thread. */}
               <WhatsappButton
-                href={siteConfig.whatsapp}
+                href={`${siteConfig.whatsapp}?text=${encodeURIComponent(
+                  "Hi Taxi, I would like to discuss a project.",
+                )}`}
                 target="_blank"
                 rel="noopener noreferrer"
               >
-                <MdOutlineSchedule size="2rem" />
-                Book a 20-min intro call
+                <MdOutlineWhatsapp size="2rem" />
+                Message us on WhatsApp
               </WhatsappButton>
+              <RailFact style={{ marginTop: "12px" }}>
+                <span>Prefer to talk?</span>
+                <a href={siteConfig.phoneHref}>
+                  Call {siteConfig.phoneDisplay}
+                </a>
+              </RailFact>
             </RailCard>
           </ContactRail>
         </motion.div>
