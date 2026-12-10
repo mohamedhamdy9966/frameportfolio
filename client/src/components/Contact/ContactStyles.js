@@ -27,17 +27,17 @@ export const FormCard = styled.form`
   display: flex;
   flex-direction: column;
   gap: 1.6rem;
-  /* One reserved banner slot above the form for the status message (the
-     slot grows, it never pushes content over the card edge below); the rest
-     of the padding is the usual card inset. */
-  padding: 304px 32px 32px;
+  /* One reserved banner slot above the form for the status message (it may
+     wrap to a second line, so the slot is roomy); the rest of the padding
+     is the usual card inset. */
+  padding: 160px 32px 32px;
   border-radius: 20px;
   background: rgba(14, 14, 14, 0.94);
   border: 1px solid rgba(255, 193, 7, 0.14);
   animation: ${borderPulse} 5s ease-in-out infinite;
 
   @media ${(p) => p.theme.breakpoints.sm} {
-    padding: 296px 16px 20px;
+    padding: 152px 16px 20px;
     border-radius: 14px;
   }
 `;

@@ -265,7 +265,7 @@ const Contact = () => {
             {status === "success" && (
               <StatusBox $tone="success" role="status">
                 <span>
-                  <strong>Enquiry received.</strong> We reply to every brief
+                  <strong>Enquiry received.</strong> We reply to every brief{" "}
                   {formatResponseTime(siteConfig.responseTime)}. Check your
                   inbox — and your spam folder, just in case.
                 </span>
@@ -275,7 +275,7 @@ const Contact = () => {
             {status === "stored" && (
               <StatusBox $tone="success" role="status">
                 <span>
-                  <strong>Enquiry received.</strong> We reply to every brief
+                  <strong>Enquiry received.</strong> We reply to every brief{" "}
                   {formatResponseTime(siteConfig.responseTime)}. Our booking
                   system was briefly unreachable, so if you do not hear back,{" "}
                   <a href={mailtoHref}>email us directly</a>.

@@ -36,13 +36,20 @@ export function scrollToHashOnLoad() {
   const { hash } = window.location;
   if (!hash || hash.length < 2) return;
 
-  // Wait a frame so the sections have mounted and laid out.
-  window.requestAnimationFrame(() => {
+  const jump = () => {
     const target = document.getElementById(hash.slice(1));
-    if (!target) return;
+    if (!target) return false;
     window.scrollTo({
       top: target.getBoundingClientRect().top + window.scrollY - HEADER_OFFSET,
       behavior: "auto",
     });
-  });
+    return true;
+  };
+
+  // The sections animate in and images load after hydration, so the first
+  // measurement can be far too high. Re-assert the position a couple of
+  // times over the next second rather than landing half-way down the page.
+  window.requestAnimationFrame(jump);
+  setTimeout(jump, 350);
+  setTimeout(jump, 900);
 }
