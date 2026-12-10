@@ -85,16 +85,16 @@ export const PlanTagline = styled.p`
 export const PlanPrice = styled.div`
   display: flex;
   flex-direction: column;
-  gap: 4px;
-  font-size: 3.2rem;
+  gap: 6px;
+  font-size: clamp(2.2rem, 2.5vw, 2.8rem);
   font-weight: 800;
-  line-height: 1;
-  letter-spacing: -0.02em;
-  color: #ffffff;
+  line-height: 1.15;
+  letter-spacing: -0.01em;
+  color: #ffc107;
   margin: 6px 0 4px;
 
   @media ${(p) => p.theme.breakpoints.sm} {
-    font-size: 2.6rem;
+    font-size: 2.2rem;
   }
 `;
 

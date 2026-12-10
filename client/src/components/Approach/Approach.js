@@ -164,8 +164,8 @@ const Approach = () => {
       </motion.div>
 
       <Caveat>
-        Indicative pricing in EGP. Final scope and cost are confirmed in writing
-        before any work starts.
+        Pricing is provided upon request based on your project requirements.
+        Final scope, timeline and cost are confirmed in writing before any work starts.
       </Caveat>
 
       {/* ── Delivery process ── */}

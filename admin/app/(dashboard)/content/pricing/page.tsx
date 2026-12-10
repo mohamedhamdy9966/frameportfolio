@@ -30,9 +30,8 @@ export default async function PricingPage() {
       />
 
       <Alert tone="warning">
-        These figures are indicative and currently placeholders. Confirm the
-        real numbers before the site goes live — publishing a price you will not
-        honour is worse than publishing none.
+        All engagement models are priced upon request. Confirm the exact scope,
+        timeline, and custom quote with the client before onboarding.
       </Alert>
 
       {error ? (

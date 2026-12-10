@@ -20,9 +20,9 @@ const NAV_ITEMS = [
 ] as const;
 
 const CONTENT_ITEMS = [
+  { href: "/content/software", label: "Software" },
   { href: "/content/projects", label: "Projects" },
   { href: "/content/services", label: "Services" },
-  { href: "/content/software", label: "Software" },
   { href: "/content/pricing", label: "Pricing" },
   { href: "/content/testimonials", label: "Testimonials" },
   { href: "/content/faqs", label: "FAQs" },

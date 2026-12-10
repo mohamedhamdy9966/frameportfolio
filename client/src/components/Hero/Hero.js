@@ -24,9 +24,9 @@ const TaxiAnimation = dynamic(() => import("./TaxiAnimation"), {
 });
 
 const stats = [
-  { num: "200+", label: "Campaigns" },
+  { num: "3+", label: "Platforms Shipped" },
   { num: "150+", label: "Happy Clients" },
-  { num: "300%", label: "Avg. ROI" },
+  { num: "99.9%", label: "Uptime & Delivery" },
 ];
 
 const Hero = () => {
@@ -88,7 +88,7 @@ const Hero = () => {
         <motion.div ref={badgeRef} initial={{ opacity: 0 }}>
           <HeroBadge>
             <span className="dot" />
-            Taxi Digital Solutions Agency
+            Software Development &amp; Digital Solutions
           </HeroBadge>
         </motion.div>
 
@@ -116,8 +116,8 @@ const Hero = () => {
 
         {/* Sub-text */}
         <SectionText ref={textRef} style={{ paddingBottom: "2rem" }}>
-          Data-driven campaigns that turn attention into revenue.
-          We build marketing systems that scale — fast.
+          Custom software engineering, scalable web platforms, and mobile
+          applications built to accelerate your business.
         </SectionText>
 
         {/* CTA buttons */}
@@ -133,10 +133,10 @@ const Hero = () => {
           >
             <Button
               onClick={() => {
-                document.getElementById("projects")?.scrollIntoView({ behavior: "smooth" });
+                document.getElementById("software")?.scrollIntoView({ behavior: "smooth" });
               }}
             >
-              See Our Work
+              Explore Software
             </Button>
           </motion.div>
 

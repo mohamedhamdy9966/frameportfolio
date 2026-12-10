@@ -64,7 +64,7 @@ const organisationSchema = {
   address: { '@type': 'PostalAddress', addressLocality: 'Cairo', addressCountry: 'EG' },
   telephone: '+201111255279',
   email: 'info@taxi.com',
-  priceRange: 'EGP 25,000+',
+  priceRange: 'Upon request',
   knowsAbout: [
     'Web development',
     'Mobile app development',

@@ -79,7 +79,7 @@ const Faq = () => {
       <FaqFooter>
         <p>
           Still weighing it up? Send a two-line brief and we will reply with
-          scope and price.
+          scope and pricing upon request.
         </p>
         <a href="#contact">
           Get a quote <MdOutlineArrowForward size="1.8rem" />

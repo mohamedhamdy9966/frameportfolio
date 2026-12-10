@@ -546,8 +546,8 @@ export const ENGAGEMENT_MODELS: EngagementModel[] = [
   {
     id: 'launch',
     name: 'Launch',
-    priceFrom: 'EGP 25,000',
-    billing: 'per project',
+    priceFrom: 'Upon request',
+    billing: 'Tailored to scope',
     tagline: 'For founders validating an idea',
     bestFor: 'MVPs, landing systems, single-purpose builds',
     features: [
@@ -562,8 +562,8 @@ export const ENGAGEMENT_MODELS: EngagementModel[] = [
   {
     id: 'scale',
     name: 'Scale',
-    priceFrom: 'EGP 90,000',
-    billing: 'per project',
+    priceFrom: 'Upon request',
+    billing: 'Tailored to scope',
     tagline: 'Most popular with funded teams',
     bestFor: 'Platforms with accounts, payments or dashboards',
     features: [
@@ -579,8 +579,8 @@ export const ENGAGEMENT_MODELS: EngagementModel[] = [
   {
     id: 'partner',
     name: 'Product Partner',
-    priceFrom: 'EGP 35,000',
-    billing: 'per month',
+    priceFrom: 'Upon request',
+    billing: 'Dedicated squad retainer',
     tagline: 'An embedded product team',
     bestFor: 'Roadmaps that need continuous delivery',
     features: [

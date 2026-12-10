@@ -1,16 +1,21 @@
 "use client";
-import React, { useEffect, useRef } from "react";
 import { motion, useInView } from "framer-motion";
 import gsap from "gsap";
+import { useEffect, useRef } from "react";
 import {
-  MdOutlineWeb,
-  MdOutlinePhoneIphone,
-  MdOutlineCloudQueue,
-  MdOutlineShoppingCart,
-  MdOutlineHub,
-  MdOutlineSecurity,
   MdArrowOutward,
+  MdOutlineCloudQueue,
+  MdOutlineHub,
+  MdOutlinePhoneIphone,
+  MdOutlineSecurity,
+  MdOutlineShoppingCart,
+  MdOutlineWeb,
 } from "react-icons/md";
+import {
+  softwareProcess,
+  softwareProjects,
+  softwareServices,
+} from "../../constants/constants";
 import {
   Section,
   SectionDivider,
@@ -18,48 +23,43 @@ import {
   SectionTitle,
 } from "../../styles/GlobalComponents";
 import {
-  softwareProjects,
-  softwareServices,
-  softwareProcess,
-} from "../../constants/constants";
-import {
-  BuildStats,
   BuildStat,
-  ServiceGrid,
-  ServiceCard,
-  ServiceIcon,
-  ServiceTitle,
-  ServiceText,
-  DeliverableList,
+  BuildStats,
   Deliverable,
-  ProductStack,
-  ProductCard,
-  ProductHead,
-  ProductName,
-  ProductType,
-  ProductTagline,
-  ProductDescription,
+  DeliverableList,
+  DeviceBody,
+  DeviceFrame,
   FeatureGrid,
   FeatureItem,
-  TechList,
-  Tech,
+  Metric,
+  MetricRow,
+  PlatformRow,
+  ProcessStep,
+  ProcessTrack,
   ProductActions,
-  ProductLink,
   ProductAside,
-  DeviceFrame,
-  DeviceBody,
+  ProductCard,
+  ProductDescription,
+  ProductHead,
+  ProductLink,
+  ProductName,
+  ProductStack,
+  ProductTagline,
+  ProductType,
+  ServiceCard,
+  ServiceGrid,
+  ServiceIcon,
+  ServiceText,
+  ServiceTitle,
   SkeletonBar,
   SkeletonGrid,
   SkeletonTile,
-  MetricRow,
-  Metric,
-  PlatformRow,
-  ProcessTrack,
-  ProcessStep,
   StepMarker,
-  StepTitle,
   StepText,
+  StepTitle,
   SubHeading,
+  Tech,
+  TechList,
 } from "./SoftwareStyles";
 
 /* Icon registry — keyed by the `icon` string in constants so the
@@ -118,9 +118,9 @@ const Software = () => {
         <SectionDivider />
         <SectionTitle main>Software Development</SectionTitle>
         <SectionText>
-          We do not just market products — we build them. Web platforms, mobile
-          apps and custom systems, engineered by an in-house team and shipped to
-          real users.
+          Our core focus: engineering robust, scalable digital products. Web
+          platforms, mobile apps, and custom systems — designed, built, and
+          shipped to production by our dedicated in-house engineering team.
         </SectionText>
       </div>
 

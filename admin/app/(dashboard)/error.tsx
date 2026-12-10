@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useEffect } from "react";
 
 /**
@@ -55,12 +56,12 @@ export default function DashboardError({
         >
           Try again
         </button>
-        <a
+        <Link
           href="/"
           className="rounded-lg border-border px-4 py-2 text-[13px] font-medium text-muted transition-colors hover:border-[var(--accent-border)] hover:text-accent"
         >
           Back to dashboard
-        </a>
+        </Link>
       </div>
     </div>
   );

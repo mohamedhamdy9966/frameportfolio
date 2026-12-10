@@ -15,9 +15,9 @@ export const metadata = { title: "Content" };
 export const dynamic = "force-dynamic";
 
 const SECTIONS = [
+  { href: "/content/software", label: "Software", key: "softwareProducts" },
   { href: "/content/projects", label: "Projects", key: "featuredProjects" },
   { href: "/content/services", label: "Services", key: "services" },
-  { href: "/content/software", label: "Software", key: "softwareProducts" },
   { href: "/content/pricing", label: "Pricing", key: "engagementModels" },
   { href: "/content/testimonials", label: "Testimonials", key: "testimonials" },
   { href: "/content/faqs", label: "FAQs", key: "faqs" },

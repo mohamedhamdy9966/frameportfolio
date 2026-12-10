@@ -53,7 +53,8 @@ import { softwareServices } from "../../constants/constants";
 /* Every nav entry maps to a section id that actually exists on the
    homepage, so no link can point at a missing anchor. */
 const navLinks = [
-  { label: "Work",     href: "#projects", id: "projects" },
+  { label: "Software", href: "#software", id: "software" },
+  { label: "Projects", href: "#projects", id: "projects" },
   { label: "About",    href: "#about",    id: "about" },
   { label: "Pricing",  href: "#approach", id: "approach" },
   { label: "Contact",  href: "#contact",  id: "contact" },

@@ -13,15 +13,15 @@ import { Layout } from '../layout/Layout';
 export default function Home() {
   return (
     <Layout>
-      {/* Marketing story */}
+      {/* Hero */}
       <Hero />
-      <Projects />
-      <Technologies />
 
-      {/* Software house story */}
+      {/* Main focus: Software Development */}
       <Software />
 
-      {/* Proof, process and conversion */}
+      {/* Other sections */}
+      <Projects />
+      <Technologies />
       <Testimonials />
       <Acomplishments />
       <Timeline />

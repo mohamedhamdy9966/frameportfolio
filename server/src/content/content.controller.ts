@@ -157,9 +157,9 @@ export class ContentController {
 
   @Get('pricing')
   @ApiOperation({
-    summary: 'Engagement models and indicative pricing',
+    summary: 'Engagement models and pricing upon request',
     description:
-      'Prices are indicative. Final scope and cost are confirmed in writing before any work starts.',
+      'Pricing is available upon request. Final scope and cost are confirmed in writing before any work starts.',
   })
   pricing(): ApiSuccessResponse<EngagementModel[]> {
     return success(this.contentService.getEngagementModels());

@@ -139,7 +139,7 @@ const Contact = () => {
       <SectionTitle main>Start a Project</SectionTitle>
       <SectionText>
         Tell us what you are building and we will come back with scope, timeline
-        and a fixed price. No discovery invoice, no obligation.
+        and custom pricing upon request. No discovery invoice, no obligation.
       </SectionText>
 
       <ContactGrid>

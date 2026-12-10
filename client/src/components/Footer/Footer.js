@@ -115,8 +115,9 @@ const Footer = () => (
 
           <LinkColumn>
             <LinkTitle>Company</LinkTitle>
-            <LinkItem href="#about">About</LinkItem>
+            <LinkItem href="#software">Software</LinkItem>
             <LinkItem href="#projects">Projects</LinkItem>
+            <LinkItem href="#about">About</LinkItem>
             <LinkItem href="#approach">Pricing</LinkItem>
             <LinkItem href="#faq">FAQ</LinkItem>
             <LinkItem href="#contact">Get a Quote</LinkItem>
