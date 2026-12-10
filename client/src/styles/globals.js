@@ -90,6 +90,38 @@ const GlobalStyles = createGlobalStyle`
     background: rgba(255,193,7,0.35);
     color: #fff;
   }
+
+  /* Accessible skip link — first tabbable element on every page.
+     Visually hidden until focused. */
+  .skip-link {
+    position: fixed;
+    top: -60px;
+    left: 16px;
+    z-index: 10000;
+    padding: 12px 22px;
+    border-radius: 999px;
+    background: #FFC107;
+    color: #0A0A0A;
+    font-weight: 700;
+    font-size: 1.4rem;
+    transition: top 0.2s ease;
+  }
+  .skip-link:focus {
+    top: 12px;
+  }
+
+  /* Respect users who ask the OS for less motion: kill decorative
+     animation everywhere instead of only where components check it. */
+  @media (prefers-reduced-motion: reduce) {
+    html {
+      scroll-behavior: auto;
+    }
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
 `;
 
 export default GlobalStyles;

@@ -56,6 +56,9 @@ const emptyForm = {
   timeline: timelineOptions[0],
   budget: budgetRanges[1],
   message: "",
+  // Honeypot — hidden in the UI, filled only by bots. Kept out of emptyForm
+  // display order but still submitted so /api/contact can silently drop spam.
+  website: "",
 };
 
 const Contact = () => {
@@ -100,15 +103,28 @@ const Contact = () => {
 
     setStatus("submitting");
     try {
-      // Wired to a local route handler so the form works out of the box.
-      // Swap the endpoint for your NestJS API when the backend is live.
+      // Local route handler validates, then forwards to the NestJS API.
+      // If the API is unreachable it still returns 202 with a "stored"
+      // flag so the visitor never hits a dead end.
       const response = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(form),
       });
+
+      const body = await response.json().catch(() => null);
+
+      if (response.status === 422 && body?.errors) {
+        // Server-side validation rejected the payload — map the per-field
+        // messages onto the form so the visitor can fix what is wrong.
+        setErrors(body.errors);
+        setStatus("idle");
+        return;
+      }
+
       if (!response.ok) throw new Error(`Request failed: ${response.status}`);
-      setStatus("success");
+
+      setStatus(body?.stored === "local" ? "stored" : "success");
       setForm(emptyForm);
     } catch (error) {
       setStatus("error");
@@ -156,6 +172,17 @@ const Contact = () => {
                   <strong>Enquiry received.</strong> We reply to every brief
                   within {siteConfig.responseTime.toLowerCase()}. Check your
                   inbox — and your spam folder, just in case.
+                </span>
+              </StatusBox>
+            )}
+
+            {status === "stored" && (
+              <StatusBox $tone="success" role="status">
+                <span>
+                  <strong>Enquiry received.</strong> We reply to every brief
+                  within {siteConfig.responseTime.toLowerCase()}. Our booking
+                  system was briefly unreachable, so if you do not hear back,
+                  <a href={mailtoHref}>email us directly</a>.
                 </span>
               </StatusBox>
             )}
@@ -312,6 +339,31 @@ const Contact = () => {
               />
               {errors.message && <ErrorText>{errors.message}</ErrorText>}
             </Field>
+
+            {/* Honeypot — hidden from humans via CSS, present in the DOM so
+                bots that fill every field get silently dropped by the route
+                handler. Name is deliberately boring ("website"). */}
+            <div
+              aria-hidden="true"
+              style={{
+                position: "absolute",
+                left: "-9999px",
+                width: "1px",
+                height: "1px",
+                overflow: "hidden",
+              }}
+            >
+              <label htmlFor="contact-website">Website</label>
+              <Input
+                id="contact-website"
+                name="website"
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={form.website}
+                onChange={setField("website")}
+              />
+            </div>
 
             <SubmitRow>
               <SubmitButton type="submit" disabled={status === "submitting"}>

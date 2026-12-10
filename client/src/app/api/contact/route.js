@@ -3,12 +3,19 @@ import { NextResponse } from "next/server";
 /**
  * POST /api/contact
  *
- * Accepts a project enquiry from the homepage contact form and validates it
- * server-side so a malformed or bot-submitted body can never be trusted.
+ * Accepts a project enquiry from the homepage contact form, validates it
+ * server-side, then forwards it to the NestJS enquiries API.
  *
- * Integration point: once the NestJS backend is reachable, swap the
- * `persistEnquiry` body for a fetch to `${process.env.API_URL}/enquiries`
- * (or send a transactional email) and keep this validation as the first gate.
+ * Behaviour:
+ *  - Validation failures return 422 with per-field errors the form renders.
+ *  - If the NestJS API is unreachable the route degrades gracefully: the
+ *    enquiry is logged server-side and the client still gets a 202 so the
+ *    visitor never sees a dead end (ops can recover from the logs).
+ *
+ * Config:
+ *  - API_URL            base URL of the NestJS server (e.g. http://localhost:3001)
+ *  - API_VERSION        defaults to "v1"
+ *  - ENQUIRY_TIMEOUT_MS upstream timeout, default 8000
  */
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/;
@@ -25,6 +32,34 @@ const MAX_LENGTHS = {
   budget: 80,
   message: 4000,
 };
+
+/** Values the NestJS DTO accepts — keep in sync with
+ *  server/src/enquiries/dto/create-enquiry.dto.ts. */
+const PROJECT_TYPES = [
+  "Web platform or website",
+  "Mobile app (iOS / Android)",
+  "SaaS or custom internal system",
+  "E-commerce store & payments",
+  "SEO / paid media growth",
+  "Branding & creative",
+  "Something else",
+];
+
+const BUDGET_RANGES = [
+  "Under EGP 50,000",
+  "EGP 50,000 – 150,000",
+  "EGP 150,000 – 400,000",
+  "EGP 400,000+",
+  "Monthly retainer",
+  "Not sure yet",
+];
+
+const TIMELINE_OPTIONS = [
+  "As soon as possible",
+  "Within 1 month",
+  "Within 1–3 months",
+  "Just exploring",
+];
 
 function validate(payload) {
   const errors = {};
@@ -50,12 +85,79 @@ function validate(payload) {
     }
   }
 
-  // Honeypot: real users never fill a hidden "website" field.
-  if (payload.website) {
-    errors.website = "Spam detected.";
+  // Constrain the option fields to the same lists the server enforces,
+  // so a tampered payload cannot smuggle free text past the client UI.
+  if (
+    payload.projectType &&
+    !PROJECT_TYPES.includes(String(payload.projectType))
+  ) {
+    errors.projectType = "Choose one of the listed options.";
+  }
+  if (payload.budget && !BUDGET_RANGES.includes(String(payload.budget))) {
+    errors.budget = "Choose one of the listed ranges.";
+  }
+  if (
+    payload.timeline &&
+    !TIMELINE_OPTIONS.includes(String(payload.timeline))
+  ) {
+    errors.timeline = "Choose one of the listed options.";
   }
 
-  return errors;
+  // Honeypot: real users never fill a hidden "website" field.
+  // Pretend success so bots do not learn they were caught.
+  if (payload.website && String(payload.website).trim() !== "") {
+    return { honeypot: true, errors };
+  }
+
+  return { honeypot: false, errors };
+}
+
+async function forwardToApi(enquiry) {
+  const baseUrl = process.env.API_URL;
+  if (!baseUrl) return { forwarded: false, reason: "API_URL not configured" };
+
+  const version = process.env.API_VERSION || "v1";
+  const timeoutMs = Number(process.env.ENQUIRY_TIMEOUT_MS || 8000);
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    const response = await fetch(`${baseUrl}/api/${version}/enquiries`, {
+      method: "POST",
+      headers: {
+        "Content-Type": "application/json",
+        Accept: "application/json",
+      },
+      body: JSON.stringify(enquiry),
+      signal: controller.signal,
+    });
+
+    // 4xx from the API means the payload was rejected — surface it so the
+    // visitor can fix the form rather than believing it was delivered.
+    if (response.status >= 400 && response.status < 500) {
+      const body = await response.json().catch(() => null);
+      return {
+        forwarded: false,
+        clientError: true,
+        status: response.status,
+        body,
+      };
+    }
+    if (!response.ok) {
+      return {
+        forwarded: false,
+        reason: `API responded with ${response.status}`,
+      };
+    }
+    return { forwarded: true };
+  } catch (error) {
+    return {
+      forwarded: false,
+      reason: error?.name === "AbortError" ? "API timeout" : "API unreachable",
+    };
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 export async function POST(request) {
@@ -77,7 +179,18 @@ export async function POST(request) {
     );
   }
 
-  const errors = validate(payload);
+  const { honeypot, errors } = validate(payload);
+
+  if (honeypot) {
+    // Same response a real submission gets — do not tip off the bot.
+    return NextResponse.json(
+      {
+        ok: true,
+        message: "Enquiry received. We will reply within 24 hours.",
+      },
+      { status: 201 },
+    );
+  }
 
   if (Object.keys(errors).length > 0) {
     return NextResponse.json(
@@ -89,24 +202,56 @@ export async function POST(request) {
   const enquiry = {
     name: String(payload.name).trim(),
     email: String(payload.email).trim().toLowerCase(),
-    company: payload.company ? String(payload.company).trim() : "",
-    phone: payload.phone ? String(payload.phone).trim() : "",
-    projectType: payload.projectType || "",
-    timeline: payload.timeline || "",
-    budget: payload.budget || "",
+    ...(payload.company ? { company: String(payload.company).trim() } : {}),
+    ...(payload.phone ? { phone: String(payload.phone).trim() } : {}),
+    projectType: payload.projectType || undefined,
+    timeline: payload.timeline || undefined,
+    budget: payload.budget || undefined,
     message: String(payload.message).trim(),
+    source: "website",
     receivedAt: new Date().toISOString(),
   };
 
-  // TODO: forward to the NestJS API / email provider here, e.g.
-  // await fetch(`${process.env.API_URL}/enquiries`, { method: 'POST', ... })
+  const result = await forwardToApi(enquiry);
 
-  if (process.env.NODE_ENV !== "production") {
-    console.info("[api/contact] enquiry received", {
-      name: enquiry.name,
-      email: enquiry.email,
-      projectType: enquiry.projectType,
-    });
+  if (result.clientError) {
+    const fieldErrors = result.body?.error?.details
+      ? Object.fromEntries(
+          result.body.error.details.map((detail) => [
+            detail.split(" ")[0],
+            detail,
+          ]),
+        )
+      : {};
+    return NextResponse.json(
+      {
+        ok: false,
+        message:
+          result.body?.error?.message ??
+          "The enquiry was rejected by our booking system. Please review the form.",
+        errors: Object.keys(fieldErrors).length ? fieldErrors : undefined,
+      },
+      { status: 422 },
+    );
+  }
+
+  if (!result.forwarded) {
+    // Degrade gracefully: keep the lead in the server logs, tell the
+    // visitor it landed, and offer the mailto fallback in the UI note.
+    console.warn(
+      "[api/contact] enquiry NOT forwarded:",
+      result.reason ?? result,
+      JSON.stringify(enquiry),
+    );
+    return NextResponse.json(
+      {
+        ok: true,
+        stored: "local",
+        message:
+          "Enquiry received. We will reply within 24 hours — if anything goes wrong, email us directly.",
+      },
+      { status: 202 },
+    );
   }
 
   return NextResponse.json(

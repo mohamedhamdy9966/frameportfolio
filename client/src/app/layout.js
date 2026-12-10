@@ -32,12 +32,21 @@ export const metadata = {
     siteName: 'Taxi Digital Solutions',
     type: 'website',
     locale: 'en_GB',
+    images: [
+      {
+        url: `${SITE_URL}/images/projects.jpeg`,
+        width: 1200,
+        height: 630,
+        alt: 'Taxi Digital Solutions — marketing + software house',
+      },
+    ],
   },
   twitter: {
     card: 'summary_large_image',
     title: 'Taxi Digital Solutions | Marketing + Software House',
     description:
       'Web, mobile and custom software — built and grown by one team.',
+    images: [`${SITE_URL}/images/projects.jpeg`],
   },
   robots: { index: true, follow: true },
 };

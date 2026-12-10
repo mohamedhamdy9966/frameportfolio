@@ -86,12 +86,22 @@ const Projects = () => {
 
                   <UtilityList>
                     <motion.li whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.97 }}>
-                      <ExternalLinks href={visit} target="_blank" rel="noopener noreferrer">
+                      {/* In-page anchors must stay in the same tab — target="_blank"
+                          on #contact opened a blank browser window. */}
+                      <ExternalLinks
+                        href={visit}
+                        target={visit === '#contact' ? undefined : '_blank'}
+                        rel={visit === '#contact' ? undefined : 'noopener noreferrer'}
+                      >
                         Case Study →
                       </ExternalLinks>
                     </motion.li>
                     <motion.li whileHover={{ scale: 1.05 }} whileTap={{ scale: 0.97 }}>
-                      <ExternalLinks href={source} target="_blank" rel="noopener noreferrer">
+                      <ExternalLinks
+                        href={source}
+                        target={source === '#contact' ? undefined : '_blank'}
+                        rel={source === '#contact' ? undefined : 'noopener noreferrer'}
+                      >
                         Website ↗
                       </ExternalLinks>
                     </motion.li>

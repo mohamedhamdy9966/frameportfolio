@@ -20,8 +20,13 @@ export const Layout = ({ children }) => {
     <Container>
       <ScrollTools />
       <Header />
+      {/* First tabbable element — keyboard users skip the long header nav. */}
+      <a href="#main-content" className="skip-link">
+        Skip to content
+      </a>
       <AnimatePresence mode="wait">
         <motion.main
+          id="main-content"
           key={pathname}
           variants={pageVariants}
           initial="initial"
