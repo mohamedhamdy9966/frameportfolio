@@ -9,6 +9,7 @@ import {
 import { randomUUID } from 'crypto';
 import type { Request, Response } from 'express';
 import type { ApiErrorResponse } from '../interfaces/api-response.interface';
+import { requestIdOf } from '../interfaces/api-response.interface';
 
 /**
  * Single source of truth for error responses.
@@ -28,10 +29,14 @@ const STATUS_CODES: Readonly<Record<number, string>> = {
   [403]: 'FORBIDDEN',
   [404]: 'NOT_FOUND',
   [405]: 'METHOD_NOT_ALLOWED',
+  [408]: 'REQUEST_TIMEOUT',
   [409]: 'CONFLICT',
+  [413]: 'PAYLOAD_TOO_LARGE',
+  [415]: 'UNSUPPORTED_MEDIA_TYPE',
   [422]: 'UNPROCESSABLE_ENTITY',
   [429]: 'RATE_LIMITED',
   [503]: 'SERVICE_UNAVAILABLE',
+  [504]: 'GATEWAY_TIMEOUT',
 };
 
 @Catch()
@@ -45,8 +50,7 @@ export class AllExceptionsFilter implements ExceptionFilter {
     const response = ctx.getResponse<Response>();
     const request = ctx.getRequest<Request>();
 
-    const requestId =
-      (request as Request & { requestId?: string }).requestId ?? randomUUID();
+    const requestId = requestIdOf(request) ?? randomUUID();
 
     const { status, code, message, details } = this.describe(exception);
 
@@ -98,12 +102,21 @@ export class AllExceptionsFilter implements ExceptionFilter {
           };
         }
 
+        // `BadRequestException({ message, code })` from a service keeps its
+        // own code; anything else falls back to the status-derived one.
+        const explicitCode =
+          typeof record.code === 'string' ? record.code : undefined;
+
         const text =
           typeof rawMessage === 'string'
             ? rawMessage
             : (record.error as string) || exception.message;
 
-        return { status, code: this.codeFor(status), message: text };
+        return {
+          status,
+          code: explicitCode ?? this.codeFor(status),
+          message: text,
+        };
       }
 
       return {

@@ -6,6 +6,7 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   MinLength,
 } from 'class-validator';
@@ -61,7 +62,7 @@ export class CreateEnquiryDto {
   @Transform(trim)
   @IsString()
   @IsNotEmpty({ message: 'name should not be empty' })
-  @MinLength(2, { message: 'name is too short' })
+  @MinLength(2, { message: 'name must be at least 2 characters' })
   @MaxLength(120)
   name!: string;
 
@@ -80,10 +81,18 @@ export class CreateEnquiryDto {
   @MaxLength(120)
   company?: string;
 
-  @ApiPropertyOptional({ example: '+20 111 125 5279', maxLength: 40 })
+  @ApiPropertyOptional({
+    example: '+20 111 125 5279',
+    maxLength: 40,
+    description:
+      'Phone number in any human format; digits, spaces and + - ( ) are allowed.',
+  })
   @Transform(trim)
   @IsString()
   @IsOptional()
+  @Matches(/^[+()\d][\d\s()+\-.]*$/, {
+    message: 'phone must contain only digits and the characters + ( ) - .',
+  })
   @MaxLength(40)
   phone?: string;
 
@@ -127,9 +136,30 @@ export class CreateEnquiryDto {
    * Honeypot. Bots fill every field they find; humans never see this one.
    * Rejecting it costs nothing and removes a large slice of automated spam.
    */
-  @ApiPropertyOptional({ description: 'Leave empty — anti-spam honeypot' })
+  @ApiPropertyOptional({
+    description: 'Leave empty — anti-spam honeypot',
+    deprecated: true,
+  })
   @IsOptional()
   @IsString()
   @MaxLength(0, { message: 'Unexpected value.' })
   website?: string;
+
+  /**
+   * Where the submission came from. The client's contact route forwards
+   * `source: "website"`; test suites and partners may send something else.
+   * Whitelisted here so it is stored instead of being silently stripped.
+   */
+  @ApiPropertyOptional({
+    example: 'website',
+    maxLength: 40,
+    description: 'Integrating client, e.g. "website" or "admin-test".',
+  })
+  @Transform(({ value }): unknown =>
+    typeof value === 'string' ? value.trim().toLowerCase() : value,
+  )
+  @IsString()
+  @MaxLength(40)
+  @IsOptional()
+  source?: string;
 }

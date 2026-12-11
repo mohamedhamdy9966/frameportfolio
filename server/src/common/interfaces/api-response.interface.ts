@@ -50,3 +50,11 @@ export function success<T>(
 export function requestIdOf(request: Request): string | undefined {
   return (request as Request & { requestId?: string }).requestId;
 }
+
+/**
+ * Attaches the correlation id used by every log line and error body.
+ * Kept beside `requestIdOf` so producers and readers agree on the property.
+ */
+export function setRequestId(request: Request, requestId: string): void {
+  (request as Request & { requestId?: string }).requestId = requestId;
+}

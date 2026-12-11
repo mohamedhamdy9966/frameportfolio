@@ -175,3 +175,149 @@ describe('EnquiriesService', () => {
     });
   });
 });
+
+describe('EnquiriesService — new behaviour', () => {
+  let service: EnquiriesService;
+
+  const buildDto = (overrides: Partial<CreateEnquiryDto> = {}) =>
+    ({
+      name: 'Nour Ibrahim',
+      email: 'nour@company.com',
+      projectType: 'Web platform or website',
+      timeline: 'As soon as possible',
+      budget: 'Standard budget',
+      message: 'We need a booking platform with payments.',
+      ...overrides,
+    }) as CreateEnquiryDto;
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      imports: [
+        ConfigModule.forRoot({
+          isGlobal: true,
+          load: CONFIG_NAMESPACES,
+          ignoreEnvFile: true,
+        }),
+      ],
+      providers: [EnquiriesService],
+    }).compile();
+
+    service = module.get<EnquiriesService>(EnquiriesService);
+    service.onModuleInit();
+  });
+
+  describe('history trail', () => {
+    it('starts with a `created` event and appends each transition', () => {
+      const enquiry = service.create(buildDto());
+
+      expect(enquiry.history).toHaveLength(1);
+      expect(enquiry.history[0].to).toBe('created');
+
+      const updated = service.updateStatus(enquiry.id, EnquiryStatus.Responded);
+
+      expect(updated.history).toHaveLength(2);
+      expect(updated.history[1]).toMatchObject({
+        from: EnquiryStatus.New,
+        to: EnquiryStatus.Responded,
+      });
+    });
+
+    it('does not append an event when the status is unchanged (idempotent)', () => {
+      const enquiry = service.create(buildDto());
+
+      const updated = service.updateStatus(enquiry.id, EnquiryStatus.New);
+
+      expect(updated.history).toHaveLength(1);
+      expect(updated.updatedAt).toBe(enquiry.updatedAt);
+    });
+  });
+
+  describe('markRead', () => {
+    it('moves a new lead to read and keeps the follow-up flag', () => {
+      const enquiry = service.create(buildDto());
+
+      const updated = service.markRead(enquiry.id);
+
+      expect(updated.status).toBe(EnquiryStatus.Read);
+      expect(updated.needsFollowUp).toBe(true);
+    });
+
+    it('is a no-op once already read', () => {
+      const enquiry = service.create(buildDto());
+      service.markRead(enquiry.id);
+
+      const again = service.markRead(enquiry.id);
+
+      expect(again.status).toBe(EnquiryStatus.Read);
+      expect(again.history).toHaveLength(2);
+    });
+  });
+
+  describe('accepted total survives eviction', () => {
+    it('reports every accepted enquiry even after the ring buffer drops records', () => {
+      // maxStored is 500 by default; push past it.
+      for (let i = 0; i < 505; i += 1) {
+        service.create(buildDto({ email: `c${i}@x.com` }));
+      }
+
+      const stats = service.getStats();
+
+      expect(stats.total).toBe(505);
+      expect(stats.stored).toBe(500);
+      expect(stats.evicted).toBe(5);
+      expect(stats.lastReceivedAt).toBeDefined();
+    });
+  });
+
+  describe('filtering', () => {
+    it('filters by needsFollowUp', () => {
+      const a = service.create(buildDto({ email: 'a@x.com' }));
+      service.create(buildDto({ email: 'b@x.com' }));
+      service.updateStatus(a.id, EnquiryStatus.Won);
+
+      const query = new ListEnquiriesQueryDto();
+      query.needsFollowUp = true;
+
+      const { total } = service.findAll(query);
+      expect(total).toBe(1);
+    });
+
+    it('filters by created date range, inclusive of the whole end day', () => {
+      service.create(buildDto());
+      const today = new Date().toISOString().slice(0, 10);
+
+      const query = new ListEnquiriesQueryDto();
+      query.createdFrom = today;
+      query.createdTo = today;
+
+      expect(service.findAll(query).total).toBe(1);
+    });
+
+    it('sorts oldest-first on request', () => {
+      service.create(buildDto({ email: 'first@x.com' }));
+      service.create(buildDto({ email: 'second@x.com' }));
+
+      const query = new ListEnquiriesQueryDto();
+      query.sort = 'oldest';
+
+      const { items } = service.findAll(query);
+      expect(items[0].email).toBe('first@x.com');
+    });
+  });
+
+  describe('toCsv', () => {
+    it('emits a header and escapes a formula-injection payload', () => {
+      service.create(
+        buildDto({ message: '=HYPERLINK("http://evil","click")' }),
+      );
+
+      const csv = service.toCsv(new ListEnquiriesQueryDto());
+
+      expect(csv.startsWith('\uFEFF"id"')).toBe(true);
+      // The leading `=` must be neutralised with an apostrophe.
+      expect(csv).toContain(`"'=HYPERLINK`);
+      // Embedded quotes are doubled, not left to break the row.
+      expect(csv).toContain(`""http://evil""`);
+    });
+  });
+});

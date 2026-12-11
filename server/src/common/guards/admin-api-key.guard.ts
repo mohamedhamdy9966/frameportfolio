@@ -6,7 +6,7 @@ import {
   UnauthorizedException,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
-import { timingSafeEqual } from 'crypto';
+import { createHash, timingSafeEqual } from 'crypto';
 import type { Request } from 'express';
 
 /**
@@ -31,9 +31,11 @@ export class AdminApiKeyGuard implements CanActivate {
       'change-me-in-production',
     );
 
-    if (expected === 'change-me-in-production') {
-      // Refusing to honour the default keeps a misconfigured deploy from
-      // silently exposing every captured lead.
+    // A default/empty key is never honoured. In production the env schema
+    // already refuses to boot without a real key; this covers development and
+    // any path that bypasses validation, so captured leads are never exposed
+    // by a forgotten secret.
+    if (!expected || expected === 'change-me-in-production') {
       this.logger.warn(
         'ADMIN_API_KEY is still the default value — admin endpoints are locked. ' +
           'Set ADMIN_API_KEY in the environment to enable them.',
@@ -52,9 +54,11 @@ export class AdminApiKeyGuard implements CanActivate {
 
   /** Constant-time comparison to avoid leaking the key one byte at a time. */
   private safeEqual(a: string, b: string): boolean {
-    const bufferA = Buffer.from(a);
-    const bufferB = Buffer.from(b);
-    if (bufferA.length !== bufferB.length) return false;
-    return timingSafeEqual(bufferA, bufferB);
+    // Compare fixed-length digests so the timing does not depend on the
+    // length of either value. A length check that returns early leaks the
+    // key length and is measurably faster than a full comparison.
+    const digestA = createHash('sha256').update(a).digest();
+    const digestB = createHash('sha256').update(b).digest();
+    return timingSafeEqual(digestA, digestB);
   }
 }

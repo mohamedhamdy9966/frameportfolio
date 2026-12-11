@@ -24,6 +24,7 @@ import type {
 } from './data/portfolio.data';
 import {
   ListContentQueryDto,
+  ListFaqsQueryDto,
   ListTestimonialsQueryDto,
 } from './dto/list-content.dto';
 
@@ -62,12 +63,16 @@ export class ContentController {
   @Get('projects')
   @ApiOperation({
     summary: 'List case studies',
-    description: 'Supports ?search=, ?category=, ?tag= and ?page=/&limit=.',
+    description:
+      'Supports ?search=, ?category=, ?tag= and ?page=/&limit=. The `meta` block also lists every tag for filter-chip discovery.',
   })
   projects(@Query() query: ListContentQueryDto): ApiSuccessResponse<Project[]> {
     const { items, total, page, limit } =
       this.contentService.getProjects(query);
-    return success(items, toPaginationMeta(total, page, limit));
+    return success(items, {
+      ...toPaginationMeta(total, page, limit),
+      tags: this.contentService.getProjectTags(),
+    });
   }
 
   @Get('projects/tags')
@@ -151,8 +156,8 @@ export class ContentController {
 
   @Get('faqs')
   @ApiOperation({ summary: 'Frequently asked questions' })
-  faqs(@Query('search') search?: string): ApiSuccessResponse<Faq[]> {
-    return success(this.contentService.getFaqs(search));
+  faqs(@Query() query: ListFaqsQueryDto): ApiSuccessResponse<Faq[]> {
+    return success(this.contentService.getFaqs(query.search, query.limit));
   }
 
   @Get('pricing')

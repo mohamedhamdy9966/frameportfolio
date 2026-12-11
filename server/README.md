@@ -34,7 +34,7 @@ All endpoints are under `/api/v1`. Health is deliberately unprefixed.
 | GET | `/api/v1/status` | - | Uptime, version, environment |
 | GET | `/api/v1/content/bootstrap` | - | Everything the homepage needs, in one call |
 | GET | `/api/v1/content/site` | - | Brand, contact details, hero + impact stats |
-| GET | `/api/v1/content/projects` | - | Case studies (`?search=`, `?category=`, `?tag=`, `?page=`, `?limit=`) |
+| GET | `/api/v1/content/projects` | - | Case studies (`?search=`, `?category=`, `?tag=`, `?page=`, `?limit=`; `meta.tags` lists every tag) |
 | GET | `/api/v1/content/projects/featured` | - | Featured case studies |
 | GET | `/api/v1/content/projects/tags` | - | Distinct tags, for filter chips |
 | GET | `/api/v1/content/projects/:id` | - | One case study |
@@ -42,17 +42,19 @@ All endpoints are under `/api/v1`. Health is deliberately unprefixed.
 | GET | `/api/v1/content/services/:id` | - | One service |
 | GET | `/api/v1/content/software` | - | Shipped platforms with stack + metrics |
 | GET | `/api/v1/content/software/:id` | - | One platform |
-| GET | `/api/v1/content/testimonials` | - | Verified testimonials only by default |
-| GET | `/api/v1/content/faqs` | - | FAQ (`?search=`) |
+| GET | `/api/v1/content/testimonials` | - | Verified testimonials only by default (`?includeUnverified=true`, `?limit=`) |
+| GET | `/api/v1/content/faqs` | - | FAQ (`?search=`, `?limit=`) |
 | GET | `/api/v1/content/pricing` | - | Engagement models |
 | GET | `/api/v1/content/process` | - | Five-stage delivery process |
 | GET | `/api/v1/content/milestones` | - | Company timeline |
 | GET | `/api/v1/content/form-options` | - | Select options for the quote form |
 | POST | `/api/v1/enquiries` | - | Submit a quote request (5/min per IP) |
-| GET | `/api/v1/enquiries` | `x-api-key` | List enquiries (`?status=`, `?search=`, `?page=`, `?limit=`) |
-| GET | `/api/v1/enquiries/stats` | `x-api-key` | Pipeline counts |
-| GET | `/api/v1/enquiries/:id` | `x-api-key` | One enquiry |
+| GET | `/api/v1/enquiries` | `x-api-key` | List enquiries (`?status=`, `?needsFollowUp=`, `?search=`, `?sort=newest\|oldest\|updated`, `?createdFrom=`, `?createdTo=`, `?page=`, `?limit=`) |
+| GET | `/api/v1/enquiries/stats` | `x-api-key` | Pipeline counts, accepted/stored/evicted totals |
+| GET | `/api/v1/enquiries/export` | `x-api-key` | CSV of the filtered list (`?limit=` max 5000) |
+| GET | `/api/v1/enquiries/:id` | `x-api-key` | One enquiry, with a full status `history` |
 | PATCH | `/api/v1/enquiries/:id/status` | `x-api-key` | Move a lead through the pipeline |
+| PATCH | `/api/v1/enquiries/:id/read` | `x-api-key` | Mark a `new` lead as `read` |
 | DELETE | `/api/v1/enquiries/:id` | `x-api-key` | Delete an enquiry |
 
 ## Response envelope
@@ -79,7 +81,8 @@ endpoint wrapped its payload:
 ```
 
 Error `code` values are stable and safe to switch on: `VALIDATION_ERROR`,
-`NOT_FOUND`, `UNAUTHORIZED`, `RATE_LIMITED`, `INTERNAL_SERVER_ERROR`, and so on.
+`NOT_FOUND`, `BAD_REQUEST`, `UNAUTHORIZED`, `RATE_LIMITED`,
+`PAYLOAD_TOO_LARGE`, `INTERNAL_SERVER_ERROR`, and so on.
 
 Every response also carries an `X-Request-Id` header. Quote it in a bug report
 and the whole request can be traced through the logs.
@@ -109,12 +112,14 @@ than failing later at runtime. See `.env.example` for the full list.
 | Variable | Default | Notes |
 |---|---|---|
 | `PORT` | `3000` | Use `3001` locally to avoid the client |
-| `API_PREFIX` | `api` | |
-| `CORS_ORIGINS` | localhost:3000,3001 | Comma-separated allow-list - no wildcard |
+| `API_PREFIX` | `api` | Single lowercase path segment |
+| `CORS_ORIGINS` | localhost:3000,3001 | Comma-separated allow-list - no wildcard (`*` is refused in production) |
+| `TRUST_PROXY` | `false` | Express `trust proxy`: `true`, a hop count, or a proxy allow-list. Off by default so `X-Forwarded-For` cannot be spoofed to dodge the per-IP throttle |
 | `THROTTLE_LIMIT` / `THROTTLE_TTL` | `120` / `60` | Global rate limit |
 | `ENQUIRY_THROTTLE_LIMIT` | `5` | Per-minute burst cap on the public POST |
-| `MAX_STORED_ENQUIRIES` | `500` | In-memory retention |
+| `MAX_STORED_ENQUIRIES` | `500` | In-memory retention (the accepted total keeps counting past it) |
 | `ADMIN_API_KEY` | `change-me-in-production` | **Must be changed** - see below |
+| `CONTACT_NOTIFICATION_EMAIL` | `info@taxi.com` | Validated as an email address on boot |
 | `ENABLE_SWAGGER` | `false` | Docs are auto-served outside production |
 
 ### Admin access
@@ -167,10 +172,13 @@ Being explicit about what is **not** production-ready yet:
   deliberate - it keeps the server runnable with zero infrastructure. Before
   real traffic, replace the four private helpers at the bottom of
   `EnquiriesService` with Prisma or TypeORM. Nothing outside that file knows how
-  enquiries are stored, so this is a contained change.
+  enquiries are stored, so this is a contained change. The stats endpoint
+  distinguishes `total` (ever accepted) from `stored` (still retained) so a
+  restart or eviction is visible rather than silently rewriting history.
 - **Submissions are not emailed.** Enquiries are stored but nobody is notified.
   Wire the marked TODO in `EnquiriesController.create` to a transactional email
-  provider (Resend, SendGrid, SES).
+  provider (Resend, SendGrid, SES). `CONTACT_NOTIFICATION_EMAIL` is already
+  validated and available for this.
 - **Content is static.** Editable content still lives in
   `content/data/portfolio.data.ts`. The controller and DTO shapes are already
   what a CMS would serve, so swapping the source does not change the API.

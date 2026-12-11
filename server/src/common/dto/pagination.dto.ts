@@ -1,6 +1,17 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { Type } from 'class-transformer';
-import { IsInt, IsOptional, IsString, Max, Min } from 'class-validator';
+import { Transform, Type } from 'class-transformer';
+import {
+  IsInt,
+  IsOptional,
+  IsString,
+  Max,
+  MaxLength,
+  Min,
+} from 'class-validator';
+
+/** Trims a string query value so `?search=%20%20` is not treated as a term. */
+const trimString = ({ value }: { value: unknown }): unknown =>
+  typeof value === 'string' ? value.trim() : value;
 
 /**
  * Reusable pagination query DTO.
@@ -36,8 +47,11 @@ export class PaginationQueryDto {
 
   @ApiPropertyOptional({
     description: 'Free-text search across the collection',
+    maxLength: 100,
   })
+  @Transform(trimString)
   @IsString()
+  @MaxLength(100, { message: 'search must not exceed 100 characters' })
   @IsOptional()
   search?: string;
 

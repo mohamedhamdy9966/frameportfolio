@@ -24,11 +24,16 @@ async function bootstrap(): Promise<void> {
   const apiPrefix = config.get<string>('app.apiPrefix', 'api');
   const isProduction = config.get<boolean>('app.isProduction', false);
   const corsOrigins = config.get<string[]>('app.corsOrigins', []);
+  const trustProxy = config.get<boolean | number | string[]>(
+    'app.trustProxy',
+    false,
+  );
 
   /* ── OpenAPI docs ──
      Exposed outside production by default; set ENABLE_SWAGGER=true to
      publish them deliberately. */
-  const swaggerEnabled = !isProduction || process.env.ENABLE_SWAGGER === 'true';
+  const swaggerEnabled =
+    !isProduction || config.get<boolean>('app.enableSwagger', false);
 
   if (swaggerEnabled) {
     const documentConfig = new DocumentBuilder()
@@ -67,6 +72,10 @@ async function bootstrap(): Promise<void> {
   logger.log(`Server listening on http://localhost:${port}/${apiPrefix}/v1`);
   logger.log(`Environment: ${config.get<string>('app.nodeEnv')}`);
   logger.log(`CORS origins: ${corsOrigins.join(', ') || '(none configured)'}`);
+  logger.log(
+    `Trust proxy: ${JSON.stringify(trustProxy)}` +
+      (trustProxy === false ? ' (X-Forwarded-For ignored)' : ''),
+  );
 }
 
 void bootstrap();

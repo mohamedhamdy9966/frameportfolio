@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PaginatedResult } from '../common/dto/pagination.dto';
 import {
   BUDGET_RANGES,
@@ -54,6 +58,7 @@ export class ContentService {
         query,
         (project) => [project.title, project.description, ...project.tags],
         'category',
+        true,
       ),
       query,
     );
@@ -74,12 +79,17 @@ export class ContentService {
   /* ── Services ───────────────────────────── */
 
   getServices(query: ListContentQueryDto): PaginatedResult<Service> {
+    // Services are not tagged. `?tag=` is still accepted by the shared query
+    // DTO, so it is applied explicitly rather than silently ignored: a tag
+    // filter on an untagged collection yields an empty page, which is a
+    // visible, correct answer instead of the whole list.
     return this.paginate(
       this.filter(
         SERVICES,
         query,
         (service) => [service.title, service.text, ...service.deliverables],
         'category',
+        false,
       ),
       query,
     );
@@ -110,27 +120,33 @@ export class ContentService {
   /* ── Testimonials ───────────────────────── */
 
   getTestimonials(query: ListTestimonialsQueryDto): Testimonial[] {
-    let results = TESTIMONIALS;
-
     // By default, withhold unverified placeholder quotes so a consumer cannot
     // accidentally publish them. `?includeUnverified=true` opts in explicitly.
-    if (!query.includeUnverified) {
-      results = results.filter((item) => item.verified);
-    }
+    // The DTO has already coerced the flag to a real boolean, so "false" here
+    // is genuinely false rather than a truthy non-empty string.
+    const results = query.includeUnverified
+      ? TESTIMONIALS
+      : TESTIMONIALS.filter((item) => item.verified);
 
-    return results;
+    // `limit` has a DTO default, so it is always a number by the time it gets
+    // here; the guard keeps direct (non-HTTP) callers safe.
+    return results.slice(0, query.limit ?? results.length);
   }
 
   /* ── FAQ / pricing / process / history ──── */
 
-  getFaqs(search?: string): Faq[] {
-    if (!search) return FAQS;
-    const term = search.toLowerCase();
-    return FAQS.filter(
-      (faq) =>
-        faq.q.toLowerCase().includes(term) ||
-        faq.a.toLowerCase().includes(term),
-    );
+  getFaqs(search?: string, limit?: number): Faq[] {
+    const term = search?.trim().toLowerCase();
+
+    const results = term
+      ? FAQS.filter(
+          (faq) =>
+            faq.q.toLowerCase().includes(term) ||
+            faq.a.toLowerCase().includes(term),
+        )
+      : FAQS;
+
+    return typeof limit === 'number' ? results.slice(0, limit) : results;
   }
 
   getEngagementModels(): EngagementModel[] {
@@ -183,6 +199,7 @@ export class ContentService {
     query: ListContentQueryDto,
     searchableFields: (item: T) => (string | undefined)[],
     categoryKey?: keyof T,
+    supportsTags = false,
   ): T[] {
     let results = source;
 
@@ -195,13 +212,18 @@ export class ContentService {
     }
 
     if (query.tag) {
-      results = results.filter((item) =>
-        Array.isArray((item as { tags?: string[] }).tags)
-          ? (item as { tags: string[] }).tags.some(
-              (tag) => tag.toLowerCase() === query.tag!.toLowerCase(),
-            )
-          : false,
-      );
+      const wanted = query.tag.toLowerCase();
+      results = results.filter((item) => {
+        // A collection without tags can never match a tag filter — say so with
+        // an empty result rather than returning everything.
+        if (!supportsTags) return false;
+
+        const tags = (item as { tags?: string[] }).tags;
+        return (
+          Array.isArray(tags) &&
+          tags.some((tag) => tag.toLowerCase() === wanted)
+        );
+      });
     }
 
     if (query.search) {
@@ -216,14 +238,31 @@ export class ContentService {
     return results;
   }
 
-  /** Slices a filtered collection into the standard paginated shape. */
+  /**
+   * Slices a filtered collection into the standard paginated shape.
+   *
+   * A page past the end is rejected rather than answered with an empty array:
+   * silently returning `[]` makes a typo'd/stale `?page=` look like "there is
+   * no content", which is the kind of bug that gets blamed on the data.
+   */
   private paginate<T>(
     items: T[],
     query: ListContentQueryDto,
   ): PaginatedResult<T> {
     const total = items.length;
-    const pageItems = items.slice(query.skip, query.skip + query.limit);
-    return new PaginatedResult(pageItems, total, query.page, query.limit);
+    const page = Math.max(1, Number(query.page) || 1);
+    const limit = Math.max(1, Number(query.limit) || 12);
+    const totalPages = Math.ceil(total / limit);
+
+    if (total > 0 && page > totalPages) {
+      throw new BadRequestException(
+        `page ${page} is out of range; this collection has ${totalPages} page(s).`,
+      );
+    }
+
+    const start = (page - 1) * limit;
+    const pageItems = items.slice(start, start + limit);
+    return new PaginatedResult(pageItems, total, page, limit);
   }
 
   /**

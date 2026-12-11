@@ -196,3 +196,67 @@ describe('ContentService', () => {
     });
   });
 });
+describe('ContentService — new behaviour', () => {
+  let service: ContentService;
+
+  const build = (overrides: Partial<ListContentQueryDto> = {}) => {
+    const query = new ListContentQueryDto();
+    Object.assign(query, overrides);
+    return query;
+  };
+
+  beforeEach(async () => {
+    const module: TestingModule = await Test.createTestingModule({
+      providers: [ContentService],
+    }).compile();
+
+    service = module.get<ContentService>(ContentService);
+  });
+
+  describe('pagination range', () => {
+    it('rejects a page past the end instead of returning an empty list', () => {
+      expect(() => service.getProjects(build({ page: 99, limit: 2 }))).toThrow(
+        /out of range/,
+      );
+    });
+
+    it('allows the last valid page', () => {
+      const first = service.getProjects(build({ page: 1, limit: 2 }));
+      expect(first.items).toHaveLength(2);
+
+      const lastPage = Math.ceil(first.total / 2);
+      const page = service.getProjects(build({ page: lastPage, limit: 2 }));
+
+      expect(page.items.length).toBeGreaterThan(0);
+    });
+  });
+
+  describe('services with a tag filter', () => {
+    it('returns nothing for a tag filter on an untagged collection', () => {
+      const { total } = service.getServices(build({ tag: 'seo' }));
+
+      expect(total).toBe(0);
+    });
+  });
+
+  describe('testimonials flag', () => {
+    it('treats includeUnverified=false as false, not as a truthy string', () => {
+      const published = service.getTestimonials({
+        includeUnverified: false,
+        limit: 20,
+      });
+
+      expect(published.every((item) => item.verified)).toBe(true);
+    });
+  });
+
+  describe('getFaqs', () => {
+    it('trims the search term', () => {
+      expect(service.getFaqs('  NDA  ').length).toBeGreaterThan(0);
+    });
+
+    it('honours a result limit', () => {
+      expect(service.getFaqs(undefined, 2)).toHaveLength(2);
+    });
+  });
+});
