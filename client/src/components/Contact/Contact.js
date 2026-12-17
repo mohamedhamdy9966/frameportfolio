@@ -62,8 +62,16 @@ const MAX_LENGTHS = {
   email: 160,
   company: 120,
   phone: 40,
+  projectType: 80,
+  timeline: 80,
+  budget: 80,
   message: 4000,
 };
+
+/** Hard stop for the submit round trip so the button can never spin
+ *  forever on a hung endpoint. Matches ENQUIRY_TIMEOUT_MS upstream plus
+ *  headroom for the route's own validation and forwarding. */
+const SUBMIT_TIMEOUT_MS = 15000;
 
 const emptyForm = {
   name: "",
@@ -111,6 +119,14 @@ const Contact = () => {
   // idle | submitting | success | stored | error
   const [status, setStatus] = useState("idle");
   const [formError, setFormError] = useState("");
+  // Move screen-reader focus onto the result banner once it renders, so a
+  // submitted form is announced instead of the focus staying on the button.
+  const statusRef = React.useRef(null);
+  React.useEffect(() => {
+    if (status === "success" || status === "stored" || status === "error") {
+      statusRef.current?.focus();
+    }
+  }, [status]);
 
   const setField = (key) => (event) => {
     const { value } = event.target;
@@ -180,11 +196,15 @@ const Contact = () => {
         timeline: form.timeline || timelineOptions[0],
       };
 
+      const controller = new AbortController();
+      const timer = setTimeout(() => controller.abort(), SUBMIT_TIMEOUT_MS);
+
       const response = await fetch("/api/contact", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify(payload),
-      });
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timer));
 
       const body = await response.json().catch(() => null);
 
@@ -223,6 +243,12 @@ const Contact = () => {
     } catch (error) {
       // Keep everything the visitor typed — only the status changes — so a
       // retry is one click rather than re-typing the brief.
+      console.error("[contact] submit failed:", error);
+      setFormError(
+        error?.name === "AbortError"
+          ? "The request timed out. Check your connection and try again."
+          : "",
+      );
       setStatus("error");
     }
   };
@@ -263,7 +289,12 @@ const Contact = () => {
         >
           <FormCard onSubmit={handleSubmit} noValidate>
             {status === "success" && (
-              <StatusBox $tone="success" role="status">
+              <StatusBox
+                $tone="success"
+                role="status"
+                tabIndex={-1}
+                ref={statusRef}
+              >
                 <span>
                   <strong>Enquiry received.</strong> We reply to every brief{" "}
                   {formatResponseTime(siteConfig.responseTime)}. Check your
@@ -273,7 +304,12 @@ const Contact = () => {
             )}
 
             {status === "stored" && (
-              <StatusBox $tone="success" role="status">
+              <StatusBox
+                $tone="success"
+                role="status"
+                tabIndex={-1}
+                ref={status === "stored" ? statusRef : undefined}
+              >
                 <span>
                   <strong>Enquiry received.</strong> We reply to every brief{" "}
                   {formatResponseTime(siteConfig.responseTime)}. Our booking
@@ -284,7 +320,12 @@ const Contact = () => {
             )}
 
             {status === "error" && (
-              <StatusBox $tone="error" role="alert">
+              <StatusBox
+                $tone="error"
+                role="alert"
+                tabIndex={-1}
+                ref={status === "error" ? statusRef : undefined}
+              >
                 <span>
                   <strong>We could not send that.</strong>{" "}
                   {formError || "The form endpoint is unreachable right now."}{" "}

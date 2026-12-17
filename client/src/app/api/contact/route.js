@@ -52,6 +52,42 @@ const TIMELINE_OPTIONS = [
   "Just exploring",
 ];
 
+/* ── In-memory rate limiting ──────────────────────
+   The NestJS API throttles when it is reachable, but when API_URL is unset
+   the route answers 202 without touching it — an unthrottled script could
+   otherwise flood the server logs with "stored" enquiries. Fixed-size map
+   keyed by client IP, capped so it cannot grow unbounded. */
+const RATE_WINDOW_MS = 60_000;
+const RATE_MAX = 5;
+const rateBuckets = new Map();
+
+function getRateBucketKey(request) {
+  const forwarded = request.headers.get("x-forwarded-for");
+  return (
+    forwarded?.split(",")[0]?.trim() || request.headers.get("x-real-ip") || "local"
+  );
+}
+
+function isRateLimited(request) {
+  const key = getRateBucketKey(request);
+  const now = Date.now();
+
+  // Opportunistic cleanup so the map never grows without bound.
+  if (rateBuckets.size > 1000) {
+    for (const [k, entry] of rateBuckets) {
+      if (now - entry.start > RATE_WINDOW_MS) rateBuckets.delete(k);
+    }
+  }
+
+  const entry = rateBuckets.get(key);
+  if (!entry || now - entry.start > RATE_WINDOW_MS) {
+    rateBuckets.set(key, { start: now, count: 1 });
+    return false;
+  }
+  entry.count += 1;
+  return entry.count > RATE_MAX;
+}
+
 function validate(payload) {
   const errors = {};
 
@@ -167,6 +203,17 @@ export async function POST(request) {
     );
   }
 
+  if (isRateLimited(request)) {
+    return NextResponse.json(
+      {
+        ok: false,
+        message:
+          "Too many enquiries from this network. Wait a minute and try again, or email us directly.",
+      },
+      { status: 429 },
+    );
+  }
+
   const { honeypot, errors } = validate(payload);
 
   if (honeypot) {
@@ -194,8 +241,12 @@ export async function POST(request) {
     timeline: payload.timeline || undefined,
     // Optional: both the current qualitative brackets and the retired
     // figure-based ones from an older page bundle are accepted by the API,
-    // so the value is simply forwarded when present.
-    budget: String(payload.budget ?? "").trim() ? payload.budget : undefined,
+    // so the value is simply forwarded when present — but trimmed and
+    // length-capped so a hand-crafted payload cannot smuggle an 80KB blob.
+    budget:
+      String(payload.budget ?? "").trim()
+        ? String(payload.budget).trim().slice(0, MAX_LENGTHS.budget)
+        : undefined,
     message: String(payload.message).trim(),
     source: "website",
     receivedAt: new Date().toISOString(),

@@ -175,7 +175,7 @@ const Software = () => {
       {/* ── Shipped products / platform case studies ── */}
       <SubHeading>
         <h3>Platforms We Shipped</h3>
-        <span>Healthcare, e-learning and commerce — all live</span>
+        <span>Healthcare, e-learning, commerce and outbound hiring — all live</span>
       </SubHeading>
 
       <ProductStack>
